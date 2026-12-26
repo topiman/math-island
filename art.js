@@ -35,6 +35,7 @@ const star = (on, s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24
 const coin = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.6" r="10.4" fill="#c97700"/><circle cx="12" cy="11.4" r="10.4" fill="#ffc61a"/><circle cx="12" cy="11.4" r="7" fill="none" stroke="#e39b00" stroke-width="1.8"/></svg>';
 const ICON = {
   back: '<path d="M15 4l-8 8 8 8"/>', say: '<path d="M4 9v6h4l5 4V5L8 9ZM17 8.5a5 5 0 0 1 0 7M19.5 6a9 9 0 0 1 0 12"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19ZM13.500 6.500l4 4"/>', del: '<path d="M9 5h11v14H9l-6-7ZM12 9l5 6M17 9l-5 6"/>', ok: '<path d="M4 13l5 5L20 6"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', del2: '<path d="M6 6l12 12M18 6L6 18"/>',
   next: '<path d="M9 4l8 8-8 8"/>', play: '<path d="M7 4l13 8-13 8Z" fill="currentColor"/>', cal: '<path d="M4 6h16v14H4ZM4 11h16M8 3v5M16 3v5"/>', book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/>', gem: '<path d="M7 4h10l4 6-9 10L3 10ZM3 10h18"/>', redo: '<path d="M20 12a8 8 0 1 1-3-6M20 3v5h-5"/>',
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
