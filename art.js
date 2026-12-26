@@ -35,6 +35,7 @@ const star = (on, s = 26) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24
 const coin = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.6" r="10.4" fill="#c97700"/><circle cx="12" cy="11.4" r="10.4" fill="#ffc61a"/><circle cx="12" cy="11.4" r="7" fill="none" stroke="#e39b00" stroke-width="1.8"/></svg>';
 const ICON = {
   back: '<path d="M15 4l-8 8 8 8"/>', say: '<path d="M4 9v6h4l5 4V5L8 9ZM17 8.5a5 5 0 0 1 0 7M19.5 6a9 9 0 0 1 0 12"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19ZM13.500 6.500l4 4"/>', del: '<path d="M9 5h11v14H9l-6-7ZM12 9l5 6M17 9l-5 6"/>', ok: '<path d="M4 13l5 5L20 6"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  next: '<path d="M9 4l8 8-8 8"/>', play: '<path d="M7 4l13 8-13 8Z" fill="currentColor"/>', cal: '<path d="M4 6h16v14H4ZM4 11h16M8 3v5M16 3v5"/>', book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/>', gem: '<path d="M7 4h10l4 6-9 10L3 10ZM3 10h18"/>', redo: '<path d="M20 12a8 8 0 1 1-3-6M20 3v5h-5"/>',
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -50,3 +51,5 @@ const LAND = {
 };
 const PALM = '<path d="M30 112C34 92 30 78 24 66" stroke="#8a5a2b" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M24 66C8 58 0 66 -4 76C8 72 16 72 24 66C22 50 10 46 0 48C10 54 16 60 24 66C32 50 44 50 52 58C40 58 32 62 24 66C38 68 44 76 44 86C36 76 30 72 24 66Z" fill="#2f9e3a"/>';
 const island = id => `<svg viewBox="-10 -16 260 172" aria-hidden="true"><ellipse cx="120" cy="132" rx="122" ry="20" fill="#7fd6ff" opacity=".5"/><path d="M4 122C10 100 60 94 120 94S230 100 236 122C230 144 180 150 120 150S10 144 4 122Z" fill="#e0a043"/><path d="M4 118C10 96 60 90 120 90S230 96 236 118C230 138 180 142 120 142S10 138 4 118Z" fill="#ffe08a"/>${id === 'boss' || id === 'frog' ? '' : PALM}${LAND[id]}</svg>`;
+
+const HAND = '<svg width="74" height="84" viewBox="0 0 74 84" aria-hidden="true"><circle cx="17" cy="10" r="10" fill="#ffc61a" opacity=".55"/><path d="M11 12a7 7 0 0 1 14 0V38l4-1a6 6 0 0 1 9 2 6 6 0 0 1 9 2 6 6 0 0 1 9 6V60C56 74 47 82 35 82 22 82 17 74 6 56 2 49 10 44 14 50Z" fill="#fff" stroke="#0c2350" stroke-width="4" stroke-linejoin="round"/></svg>';
