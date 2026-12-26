@@ -502,9 +502,11 @@ function wordCards() {
   const { L } = LS, ws = WORDS[L[1]].split(' ').map(k => WD[k]); LS.wd = 1;
   show(`<div class="play" style="--sky:#fff3c4"><div class="bar"><button class="rnd" data-a="${LS.q ? 'daily' : LS.sp != null ? `stop:${LS.sp}` : 'learn'}" aria-label="返回">${icon('back')}</button><h2>今天的英文词</h2><div class="grow"></div><button class="rnd" data-a="words" aria-label="读出来">${icon('say')}</button></div>
   <div class="wcs n${ws.length}">${ws.map(([z, e, pic]) => `<button class="wc" data-w="${e}"><span class="wp">${pic}</span><b lang="en">${e}</b><small>${z}</small></button>`).join('')}</div><div class="row mid" style="padding:0 14px 18px"><button class="big sun" data-a="turn:0">${lab('开始学', 'next')}</button></div></div>`);
-  $$('.wc').forEach(b => b.onclick = () => sayEn(b.dataset.w, b)); if (!me.nv) acts.words(); hand(() => [$('[data-a="turn:0"]')], 12000);
+  $$('.wc').forEach(b => b.onclick = () => sayAll(wcSay([b]))); if (!me.nv) acts.words(); hand(() => [$('[data-a="turn:0"]')], 12000);
 }
-acts.words = () => sayAll($$('.wc').map(b => ({ t: b.dataset.w, en: 1, el: b })), () => $('[data-a="turn:0"]')?.classList.add('ready2'));
+// 中文词和英文词都录好了，就先读中文再读英文；没录齐只读英文，不混用两种声音
+const wcSay = bs => { const zh = bs.map(b => ({ t: $('small', b).textContent, el: b })), en = bs.map(b => ({ t: b.dataset.w, en: 1, el: b })); return [...zh, ...en].every(x => clips(x.t)) ? bs.flatMap((b, i) => [zh[i], en[i]]) : en; };
+acts.words = () => sayAll(wcSay($$('.wc')), () => $('[data-a="turn:0"]')?.classList.add('ready2'));
 function slide() {
   if (!LS.i && !LS.wd && bil(me) && WORDS[LS.L[1]]) return wordCards();
   const { L, i } = LS, st = L[5]; if (!Array.isArray(st[i])) return handsOn(L, st, i);
