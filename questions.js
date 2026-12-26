@@ -389,4 +389,13 @@ const DIA = [null, [
 
 const from = P => (g, t, u) => draw(P[g], uOf(g, u), t);
 const GEN = { bubble: from(BUB), abacus: from(ABA), scale: genScale, frog: from(FR), dial: from(DIA), boss: (g, t, u) => calc(g, t, false, u) };
-if (typeof module !== 'undefined') module.exports = { R, pick, shuffle, fix, gcd, com, range, Q, plus, minus, hole, DEN, CALC, ABA, DIA, FR, hourC, halfC, shade, expanded, roundTo, fmt, calc, choices, GEN, bubbleOK, STAGES, skillName, UNITS, DEFU, askText, solved, same };
+// 一、四年级的朗读是预先录好的，所以每种题从固定的一批里抽：同一个编号永远出同一道题。改了出题函数，要重新录音
+function seeded(key, f) {
+  let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const real = Math.random; Math.random = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  try { return f(); } finally { Math.random = real; }
+}
+const poolN = id => id === 'boss' ? 30 : 16, LPOOL = 30;
+const genAt = (id, g, t, u, j) => seeded(`${g},${id},${t},${u},${j}`, () => GEN[id](g, t, u)), lgenAt = (L, j) => seeded(L[1] + j, L[4]);
+const gen = (id, g, t, u) => g === 1 || g === 4 ? genAt(id, g, t, u, R(0, poolN(id) - 1)) : GEN[id](g, t, u), lgen = L => lgenAt(L, R(0, LPOOL - 1));
+if (typeof module !== 'undefined') module.exports = { R, seeded, poolN, LPOOL, genAt, lgenAt, gen, lgen, pick, shuffle, fix, gcd, com, range, Q, plus, minus, hole, DEN, CALC, ABA, DIA, FR, hourC, halfC, shade, expanded, roundTo, fmt, calc, choices, GEN, bubbleOK, STAGES, skillName, UNITS, DEFU, askText, solved, same };

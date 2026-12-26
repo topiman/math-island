@@ -93,19 +93,30 @@ function tone(fs, d = .12, type = 'triangle') {
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); fs.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * d * .8; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + d * 1.6); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d * 1.7); }); } catch { }
 }
 const sfx = { tap: () => tone([520], .05), ok: () => tone([660, 880, 1180]), no: () => tone([240, 180], .16, 'sine'), win: () => tone([523, 659, 784, 1047, 1319], .16), pop: () => tone([900, 1400], .05) };
-const words2 = s => String(s).replace(/(\d+|\?)\/(\d+|\?)/g, '$2分之$1').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+):(\d\d)/g, (_, h, m) => +m ? `${h}点${+m}分` : `${h}点`).replace(/(\d+(?:\.\d+)?)%/g, '百分之$1').replace(/ − /g, '减').replace(/−/g, '负').replace(/\+/g, '加').replace(/×/g, '乘').replace(/÷/g, '除以').replace(/>/g, '大于').replace(/</g, '小于').replace(/= *\?/g, '等于多少').replace(/=/g, '等于').replace(/[?□]/g, '几');
+const words2 = s => String(s).replace(/(^|[^\d.,\/第 ] ?|[^第\/] )2(?= ?[个条颗朵盒份段格位步关天题道节种杯只本盘块])/g, '$1两').replace(/(\d+|\?)\/(\d+|\?)/g, '$2分之$1').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+):(\d\d)/g, (_, h, m) => +m ? `${h}点${+m}分` : `${h}点`).replace(/(\d+(?:\.\d+)?)%/g, '百分之$1').replace(/ − /g, '减').replace(/−/g, '负').replace(/\+/g, '加').replace(/×/g, '乘').replace(/÷/g, '除以').replace(/>/g, '大于').replace(/</g, '小于').replace(/= *\?/g, '等于多少').replace(/=/g, '等于').replace(/[?□]/g, '几');
 // iPad 的 Safari 要先有一次点击才肯朗读：第一次点屏幕时先放一句没有声音的话，把朗读打开
+const QUIET = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; // 一段空白，用来在第一次点击时打开播放
 let talkId = 0, primed = false, owed = null, kept = [];
-function prime() { if (primed) return; primed = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { } }
+function prime() { if (primed) return; primed = true; if (VX) { try { player.src = QUIET; player.play().catch(() => { }); } catch { } } try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { } }
 for (const k of ['touchend', 'click']) document.addEventListener(k, prime, true);
 document.addEventListener('click', () => { if (owed && owed.id === talkId) sayAll(owed.list, owed.then); }); // 上一句没读出来，借这次点击补读
-const hush = () => { talkId++; owed = null; $$('.spk').forEach(e => e.classList.remove('spk')); try { speechSynthesis.cancel(); } catch { } };
-// 依次读几句；el 是正在读的选项，读到时会亮起来
+const hush = () => { talkId++; owed = null; player.pause(); $$('.spk').forEach(e => e.classList.remove('spk')); try { speechSynthesis.cancel(); } catch { } };
+// 录好的声音：一句一个文件，文件名是这句话的编号；VOX 是有哪些编号（voice.js，录音时生成）
+const voxId = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
+const cutS = s => words2(s).match(/[^。！？]+[。！？]*/g)?.map(x => x.trim()).filter(x => /[\u4e00-\u9fff\da-z]/i.test(x)) || [];
+const VX = typeof VOX === 'undefined' ? null : VOX, SKIP = /^(你拨的是|右边是|左边是|不是|你转的|你涂了|跳得)/; // 只有这些短提示没录到时可以不读，屏幕上有
+function clips(t) { // 整段都录过才用录音，不混用两种声音
+  if (!VX) return null; const a = cutS(t), b = a.filter(x => VX.has(voxId(x)) || !SKIP.test(x)); return b.length && b.every(x => VX.has(voxId(x))) ? b.map(voxId) : null;
+}
+const player = new Audio(), blobs = new Map(); player.preload = 'auto';
+const fetchClip = id => { if (!blobs.has(id)) { blobs.set(id, fetch(`v/${id}.m4a`).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => URL.createObjectURL(b)).catch(e => { blobs.delete(id); throw e; })); if (blobs.size > 150) { const [k, v] = blobs.entries().next().value; blobs.delete(k); v.then(u => URL.revokeObjectURL(u), () => { }); } } return blobs.get(id); };
+// 依次读几句；el 是正在读的选项，读到时会亮起来。有录音就放录音，没有就用 iPad 自带的声音
 function sayAll(list, then, again) {
-  if (db.mute) return; const y = window.speechSynthesis; if (!y) return;
-  list = list.filter(x => x && x.t); if (!list.length) return;
+  if (db.mute) return; list = list.filter(x => x && x.t); if (!list.length) return;
+  const cs = list.map(x => clips(x.t)); if (again !== 'tts' && cs.every(Boolean)) return playAll(list, cs, then);
+  const y = window.speechSynthesis; if (!y) return;
   try {
-    if (y.speaking || y.pending) y.cancel(); $$('.spk').forEach(e => e.classList.remove('spk'));
+    player.pause(); if (y.speaking || y.pending) y.cancel(); $$('.spk').forEach(e => e.classList.remove('spk'));
     const id = ++talkId, v = y.getVoices().find(v => /^zh[-_]CN/i.test(v.lang)); let on = false; owed = null;
     kept = list.map(({ t, el }, i) => { // 留着引用，不然 Safari 可能读到一半就停
       const u = new SpeechSynthesisUtterance(words2(t)); u.lang = 'zh-CN'; if (v) u.voice = v; u.rate = me && kid(me) ? .85 : .95;
@@ -113,8 +124,22 @@ function sayAll(list, then, again) {
       u.onend = () => { el?.classList.remove('spk'); if (id === talkId && i === list.length - 1) then?.(); }; return u;
     });
     kept.forEach(u => y.speak(u));
-    setTimeout(() => { if (on || id !== talkId) return; if (!again) { y.resume(); return sayAll(list, then, true); } owed = { id, list, then }; $$('[data-a="again"],[data-a="read"]').forEach(e => e.classList.add('want')); }, 1500);
+    setTimeout(() => { if (on || id !== talkId) return; if (again !== true) { y.resume(); return sayAll(list, then, again || true); } owe(id, list, then); }, 1500);
   } catch { }
+}
+const owe = (id, list, then) => { owed = { id, list, then }; $$('[data-a="again"],[data-a="read"]').forEach(e => e.classList.add('want')); };
+async function playAll(list, cs, then) {
+  try { speechSynthesis.cancel(); } catch { } $$('.spk').forEach(e => e.classList.remove('spk'));
+  const id = ++talkId; owed = null; player.pause(); player.playbackRate = 1; const all = cs.flat(); all.slice(0, 6).forEach(c => fetchClip(c).catch(() => { }));
+  for (let i = 0; i < list.length; i++) for (const c of cs[i]) {
+    let url; try { url = await fetchClip(c); } catch { if (id === talkId) { const rest = list.slice(i); sayAll(rest, then, 'tts'); } return; } // 断网时换自带的声音
+    if (id !== talkId) return;
+    const n = all.indexOf(c); all.slice(n + 1, n + 4).forEach(c => fetchClip(c).catch(() => { }));
+    try { player.src = url; await player.play(); } catch (e) { if (id === talkId && e?.name === 'NotAllowedError') owe(id, list, then); if (e?.name !== 'AbortError' || id !== talkId) return; }
+    $$('.want').forEach(e => e.classList.remove('want')); list[i].el?.classList.add('spk');
+    await new Promise(r => { player.onended = r; player.onpause = r; player.onerror = r; }); list[i].el?.classList.remove('spk'); if (id !== talkId) return;
+  }
+  then?.();
 }
 const say = (s, then) => sayAll([{ t: s }], then);
 // 每个选手自己的两个开关：kid 是还不认字，看图听声音；nv 是不要自动读
@@ -200,7 +225,7 @@ function round() {
   if (S.tower) { S.hits = S.i % 5; S.t = S.i < 5 ? 1 : S.i < 15 ? 2 : 3; S.spec = MONSTERS[(S.i / 5 | 0) % MONSTERS.length]; }
   if (!S.daily && S.i >= S.N) return finish();
   let d, k = 0;
-  if (S.daily) { const x = S.list[S.i]; S.id = x.id; S.from = x.L; d = x.d; } else do d = S.L ? { ...S.L[4](), u: S.L[0] } : GEN[S.id](me.g, S.t, unit(me)); while (S.seen.includes(d.q + (d.a ?? '')) && ++k < 30);
+  if (S.daily) { const x = S.list[S.i]; S.id = x.id; S.from = x.L; d = x.d; } else do d = S.L ? { ...lgen(S.L), u: S.L[0] } : gen(S.id, me.g, S.t, unit(me)); while (S.seen.includes(d.q + (d.a ?? '')) && ++k < 30);
   if (S.id === 'boss' && !S.L && !S.daily && !S.tower && S.i % 3 === 2) { const w = wrongOf(me).filter(w => !S.seen.includes(w.q + w.a)); if (w.length) d = pick(w); } // 错题会再次出现
   S.seen.push(d.q + (d.a ?? '')); S.d = d; S.tries = 0; S.lock = false; S.t0 = Date.now(); const K = kid(me), j = S.daily ? S.i % SLOT : 0;
   const how = S.daily && S.list[S.i].back ? '这道题以前算错过，这次打败它！' : START[S.id][d.kind] || START[S.id], q = S.id === 'boss' ? askText(d) : S.id === 'scale' ? '挑砝码放到右边，让天平一样重' : d.q;
@@ -473,9 +498,9 @@ function handsOn(L, st, i) {
   <div class="act"><b class="tag">${c.tag}</b><div class="stage"></div></div><div class="tip teach" aria-live="polite">${critter(me.av)}<p>${fmt(first)}</p></div><div class="row mid" style="padding:0 14px 18px"><button class="big wht" data-a="turn:-1" ${i ? '' : 'disabled'}>${lab('上一步', 'back')}</button><button class="big sun" id="go" data-a="${end ? goPrac(L) : 'turn:1'}" disabled>${end ? lab(LS.q ? '开始闯关' : '开始练习', 'play') : lab('下一步', 'next')}</button></div></div>`);
   const talk = (t, good) => { $('.teach p').innerHTML = fmt(t); $('.teach').classList.toggle('good', !!good); auto(t); ears($$('.stage .row button')); };
   const done = t => { if (t) talk(t, true); $('#go').disabled = false; $('#go').classList.add('ready'); };
-  ACT[c.k]($('.stage'), c, talk, done); const bs = c.k === 'guess' ? $$('.stage .row button') : []; ears(bs);
-  auto(c.k === 'end' ? [first, ...c.list, LS.guess ? c.back : ''] : first, bs);
-  hand(() => !$('#go').disabled ? [$('#go')] : ({ guess: () => [bs[0], bs[bs.length - 1]], ten: () => [$('.pile .ap'), $('.ten span:empty')], split: () => [$$('.stage .rnd').pop()], ways: () => [$('.pickw button') || $('.who2 button:not(.sel)')], fill: () => [$('.stage .row button:not(:disabled)')], wrong: () => [$('.lines button'), $$('.lines button').pop()], cut: () => [$('.cuts button:not(.sel)')], sort: () => [$('.bins button')] })[c.k]?.(), 4500);
+  ACT[c.k]($('.stage'), c, talk, done); const first2 = c.k === 'col' ? $('.teach p').textContent : first, bs = c.k === 'guess' ? $$('.stage .row button') : []; ears(bs);
+  auto(c.k === 'end' ? [first, ...c.list, LS.guess ? c.back : ''] : first2, bs);
+  hand(() => !$('#go').disabled ? [$('#go')] : ({ guess: () => [bs[0], bs[bs.length - 1]], ten: () => [$('.pile .ap'), $('.ten span:empty')], split: () => [$$('.stage .rnd').pop()], ways: () => [$('.pickw button') || $('.who2 button:not(.sel)')], fill: () => [$('.stage .row button:not(:disabled)')], wrong: () => [$('.lines button'), $$('.lines button').pop()], cut: () => [$('.cuts button:not(.sel)')], sort: () => [$('.bins button')], build: () => [$('.mk button:not(:disabled)')], swap: () => [$('.mk button:not(:disabled)')], digits: () => [$('.cols2 button')], spot: () => [$('.spot svg')] })[c.k]?.(), 4500);
 }
 const ACT = {
   // 先猜：没有对错，记下来，最后再回头看
@@ -513,8 +538,8 @@ const ACT = {
   },
   // 一起做：依次填空，每空给几个数来选
   fill(el, c, talk, done) {
-    let at = 0; const draw = () => { let k = 0; el.innerHTML = `<div class="eqs">${c.rows.map(x => `<div>${fmt(x.replace(/□/g, () => { const j = k++; return j < at ? `【${c.ans[j]}】` : j === at ? '〔〕' : '〈〉'; })).replace(/【(\d+)】/g, '<u class="ok">$1</u>').replace(/〔〕/g, '<u class="now">?</u>').replace(/〈〉/g, '<u></u>').replace(/(<u[^>]*>[^<]*<\/u>)\/(\d+)/g, '<span class="fr"><i>$1</i><i>$2</i></span>')}</div>`).join('')}</div>${at < c.ans.length ? `<div class="row mid">${c.opts[at].map(o => `<button class="big sun">${o}</button>`).join('')}</div>` : ''}`;
-      $$('.row button', el).forEach(b => b.onclick = () => { if (+b.textContent === c.ans[at]) { sfx.ok(); at++; draw(); at < c.ans.length ? talk(c.say[at]) : done(c.end); } else { sfx.no(); b.disabled = true; talk(c.hint[at]); } }); };
+    let at = 0; const draw = () => { let k = 0; el.innerHTML = `<div class="eqs">${c.rows.map(x => `<div>${fmt(x.replace(/□/g, () => { const j = k++; return j < at ? `【${c.ans[j]}】` : j === at ? '〔〕' : '〈〉'; })).replace(/【([\d.,]+)】/g, '<u class="ok">$1</u>').replace(/〔〕/g, '<u class="now">?</u>').replace(/〈〉/g, '<u></u>').replace(/(<u[^>]*>[^<]*<\/u>)\/(\d+)/g, '<span class="fr"><i>$1</i><i>$2</i></span>')}</div>`).join('')}</div>${at < c.ans.length ? `<div class="row mid">${c.opts[at].map(o => `<button class="big sun">${o}</button>`).join('')}</div>` : ''}`;
+      $$('.row button', el).forEach(b => b.onclick = () => { if (b.textContent === String(c.ans[at])) { sfx.ok(); at++; draw(); at < c.ans.length ? talk(c.say[at]) : done(c.end); } else { sfx.no(); b.disabled = true; talk(c.hint[at]); } }); };
     draw();
   },
   // 找错误：点出错在哪一行
@@ -535,9 +560,54 @@ const ACT = {
   },
   // 分类：把卡片放进三个框
   sort(el, c, talk, done) {
-    let left = [...c.items]; const put = []; const draw = () => { el.innerHTML = `<div class="bigcard">${left.length ? `${vis.bars([[...left[0], YEL, ' ']])}<b>${fmt(left[0].join('/'))}</b>` : '<b>全部分好了！</b>'}</div><div class="bins">${c.bins.map((b, k) => `<button data-b="${k}" ${left.length ? '' : 'disabled'}><b>${b}</b><span>${put.filter(p => p[1] === k).map(p => fmt(p[0].join('/'))).join('')}</span></button>`).join('')}</div>`;
-      $$('.bins button', el).forEach(b => b.onclick = () => { const [n, d] = left[0], v = 2 * n < d ? 0 : 2 * n === d ? 1 : 2; if (+b.dataset.b === v) { sfx.ok(); put.push([left.shift(), v]); draw(); left.length ? talk(`对！${d} 份的一半是 ${fix(d / 2)} 份，${n} 份${['不到一半', '正好一半', '超过一半'][v]}。下一个呢？`) : done(c.end); } else { sfx.no(); talk(`看分母：一共 ${d} 份，一半是 ${fix(d / 2)} 份。它涂了 ${n} 份。`); } }); };
+    const frac = Array.isArray(c.items[0]) && typeof c.items[0][0] === 'number', half = ([n, d]) => 2 * n < d ? 0 : 2 * n === d ? 1 : 2; // 分数和一半比，或者 [文字, 第几个框, 为什么]
+    const its = c.items.map(x => frac ? { t: x.join('/'), b: half(x), pic: vis.bars([[...x, YEL, ' ']]), yes: `对！${x[1]} 份的一半是 ${fix(x[1] / 2)} 份，${x[0]} 份${['不到一半', '正好一半', '超过一半'][half(x)]}。`, no: `看分母：一共 ${x[1]} 份，一半是 ${fix(x[1] / 2)} 份。它涂了 ${x[0]} 份。` } : { t: x[0], b: x[1], yes: `对！${x[2]}`, no: x[2] });
+    let at = 0; const draw = () => { const x = its[at]; el.innerHTML = `<div class="bigcard">${x ? `${x.pic || ''}<b class="${x.pic ? '' : 'card1'}">${fmt(x.t)}</b>` : '<b>全部分好了！</b>'}</div><div class="bins" style="grid-template-columns:repeat(${c.bins.length},1fr)">${c.bins.map((b, k) => `<button ${x ? '' : 'disabled'} data-t="${b}"><b>${b}</b><span>${its.slice(0, at).filter(p => p.b === k).map(p => `<q>${fmt(p.t)}</q>`).join('')}</span></button>`).join('')}</div>`; ears($$('.bins button', el));
+      $$('.bins button', el).forEach((b, k) => b.onclick = () => { if (k === x.b) { sfx.ok(); at++; draw(); at < its.length ? talk(x.yes) : done(x.yes + c.end); } else { sfx.no(); talk(x.no); } }); };
     draw();
+  },
+  // 用条和单个的摆出一个数
+  build(el, { n, t0 = 0, o0 = 0, end }, talk, done) {
+    let t = t0, o = o0, ok = false; const bar = '<svg viewBox="0 0 28 60"><path d="M4 2h20v56H4z" fill="#0a6fd8"/><path d="M4 16h20M4 30h20M4 44h20" stroke="#fff" stroke-width="3"/></svg>', one = '<svg viewBox="0 0 28 60"><path d="M4 20h20v20H4z" fill="#ff5a3c"/></svg>';
+    const draw = () => { el.innerHTML = `<b class="goal">${star(1, 34)}${n}</b><div class="scene">${vis.tens(t, o)}</div><div class="sumline">${t * 10 + o}</div><div class="row mid mk">${[[1, 0, bar, '放 1 条'], [0, 1, one, '放 1 个'], [-1, 0, bar, '拿走 1 条'], [0, -1, one, '拿走 1 个']].map(([a, b, s, l]) => `<button class="big ${a + b > 0 ? 'sun' : 'wht'}" data-d="${a},${b}" aria-label="${l}" ${ok || t + a < 0 || t + a > 9 || o + b < 0 ? 'disabled' : ''}>${icon(a + b > 0 ? 'plus' : 'minus')}${s}</button>`).join('')}</div>`;
+      $$('.mk button', el).forEach(b => b.onclick = () => { const [a, d] = b.dataset.d.split(',').map(Number); t += a; o += d; sfx.tap(); let m = ''; if (o === 10) { if (t < 9) { o = 0; t++; m = '满 10 个，连成了 1 条！'; } else o = 9; } const v = t * 10 + o; ok = v === n; draw(); if (ok) { sfx.ok(); done(m + end); } else if (m) talk(m); else if (v > n && a + d > 0) talk(`${v} 比 ${n} 多了，拿走一些。`); }); };
+    draw();
+  },
+  // 拆开 1 条，或者把 10 个连成 1 条，看看有几种样子
+  swap(el, c, talk, done) {
+    let { t, o } = c, ok = false; const seen = new Set(), V0 = t * 10 + o, cut = '<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="5"><circle cx="15" cy="46" r="8"/><circle cx="45" cy="46" r="8"/><path d="M20 40L44 6M40 40L16 6"/></svg>', tie = '<svg viewBox="0 0 60 60"><path d="M22 3h16v54H22z" fill="#0a6fd8"/><path d="M12 30h36" stroke="#ffc61a" stroke-width="9"/></svg>';
+    const draw = () => { seen.add(t); if (c.goal ? t === c.goal[0] && o === c.goal[1] : seen.size >= c.need) ok = true; el.innerHTML = `<div class="scene">${vis.tens(t, o)}</div><div class="kinds">${[...seen].map(k => `<span class="${k === t ? 'now' : ''}">${k * 10} + ${V0 - k * 10} = ${V0}</span>`).join('')}</div><div class="row mid mk"><button class="big sun" aria-label="拆开 1 条" ${ok || t <= 1 || o > 12 ? 'disabled' : ''}>${cut}</button><button class="big sun" aria-label="连成 1 条" ${ok || o < 10 ? 'disabled' : ''}>${tie}</button></div>`;
+      const [a, b] = $$('.mk button', el); a.onclick = () => { t--; o += 10; go(); }; b.onclick = () => { t++; o -= 10; go(); }; }, go = () => { const had = seen.has(t); draw(); sfx.tap(); if (ok) { sfx.ok(); done(c.end); } else talk(`${t} 条和 ${o} 个，还是 ${V0}。${had ? '' : '再找一种。'}`); };
+    draw();
+  },
+  // 百格图：点格子，或者一条一格地加
+  shade(el, { n, end }, talk, done) {
+    let x = 0, ok = false; const dec = v => v % 10 ? (v / 100).toFixed(2) : v ? `${fix(v / 100)} = ${(v / 100).toFixed(2)}` : '0';
+    const set = v => { if (ok) return; x = Math.max(0, Math.min(100, v)); sfx.tap(); ok = x === n; draw(); if (ok) { sfx.ok(); done(end); } };
+    const draw = () => { el.innerHTML = `<div class="shd"><div class="scene">${vis.grid(x)}</div><div><div class="sumline">${fmt(`${x}/100`)} = ${dec(x)}</div><div class="mk2">${[[10, '加 1 条'], [1, '加 1 格'], [-10, '减 1 条'], [-1, '减 1 格']].map(([d, l]) => `<button class="big ${d > 0 ? 'sun' : 'wht'}" ${ok || x + d < 0 || x + d > 100 ? 'disabled' : ''}>${l}</button>`).join('')}</div></div></div>`;
+      $$('.mk2 button', el).forEach((b, k) => b.onclick = () => set(x + [10, 1, -10, -1][k])); $$('rect', el).forEach((q, i) => q.addEventListener('click', () => set(i + 1))); };
+    draw();
+  },
+  // 在数轴上点出一个数
+  spot(el, { lo, hi, step, a, from = null, lab = x => x, end }, talk, done) {
+    let v = from, ok = false; const n = Math.round((hi - lo) / step), draw = () => { el.innerHTML = `<div class="scene spot">${vis.line(lo, hi, step, v, [], lab)}</div>`;
+      const s = $('svg', el); s.addEventListener('click', e => { if (ok) return; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()), k = Math.max(0, Math.min(n, Math.round((q.x - 40) / 720 * n))); v = fix(lo + k * step); ok = same(v, a); draw(); if (ok) { sfx.ok(); done(end); } else { sfx.no(); talk(v < a ? '还不到，再往右找一找。' : '过头了，往左找一找。'); } }); };
+    draw();
+  },
+  // 上下对齐，点出最先分出大小的那一位
+  digits(el, { us, a, b, end }, talk, done) {
+    const at = a.findIndex((x, i) => x !== b[i]); el.innerHTML = `<div class="cols2">${us.map((u, i) => `<button><small>${u}</small><b>${a[i]}</b><b>${b[i]}</b></button>`).join('')}</div>`;
+    const bs = $$('.cols2 button', el); bs.forEach((x, i) => x.onclick = () => { if (i === at) { bs.forEach((y, j) => { y.disabled = true; if (j < at) y.classList.add('same'); }); x.classList.add('hit'); sfx.ok(); done(end); } else { sfx.no(); if (i < at) x.classList.add('same'); talk(i < at ? '这一位是一样的，再往右看一位。' : '先看左边。左边的数字管的数更大。'); } });
+  },
+  // 竖式：从个位开始，一位一位填
+  col(el, { a, b, op, end }, talk, done) {
+    const A = String(a).split('').map(Number), B = String(b).padStart(A.length, '0').split('').map(Number), N = A.length, U = ['个', '十', '百', '千', '万'], add = op === '+', top = [...A], res = Array(N).fill(''), car = Array(N).fill(0); let i = N - 1, note = '';
+    const name = k => U[N - 1 - k] + '位', prep = () => { note = ''; if (add) return `${name(i)}：${A[i]} + ${B[i]}${car[i] ? ' + 1' : ''}，这一位写几？`; if (top[i] < B[i]) { let k = i - 1; while (!top[k]) k--; top[k]--; for (let j = k + 1; j < i; j++) top[j] = 9; top[i] += 10; note = `${name(i)}不够减，从${name(k)}借 1。`; } return `${note}${name(i)}：${top[i]} − ${B[i]}，等于几？`; };
+    const val = () => add ? A[i] + B[i] + car[i] : top[i] - B[i];
+    const draw = () => { const row = (f, c = '') => `<div class="${c}">${range(0, N - 1).map(k => `<i class="${k === i ? 'now' : ''}">${f(k)}</i>`).join('')}</div>`, v = i >= 0 ? val() : 0, r = v % 10, o = i >= 0 ? shuffle([r, ...shuffle(range(0, 9).filter(x => x !== r && Math.abs(x - r) < 4)).slice(0, 2)]).sort((x, y) => x - y) : [];
+      el.innerHTML = `<div class="colsum"><div class="sm">${row(k => add ? (car[k] ? '1' : '') : top[k] !== A[k] ? top[k] : '', 'car')}${row(k => !add && top[k] !== A[k] ? `<s>${A[k]}</s>` : A[k])}<div class="opr">${op}</div>${row(k => B[k])}${row(k => k === i ? '?' : res[k], 'res')}</div>${i >= 0 ? `<div class="row mid">${o.map(x => `<button class="big sun">${x}</button>`).join('')}</div>` : ''}</div>`;
+      $$('.row button', el).forEach(q => q.onclick = () => { if (+q.textContent !== r) { sfx.no(); q.disabled = true; return talk(add ? `${A[i]} + ${B[i]}${car[i] ? ' + 1' : ''} = ${v}，${v > 9 ? '满 10 了，这里只写个位上的数。' : '再看看。'}` : `想一想：${B[i]} 加几等于 ${top[i]}？`); } sfx.ok(); const m = add && v > 9 ? `写 ${r}，向${name(i - 1)}进 1。` : ''; res[i] = r; if (add && v > 9 && i) car[i - 1] = 1; i--; if (i < 0) { draw(); done(end); } else { const t = prep(); draw(); talk(m + t); } }); };
+    const t = prep(); draw(); $('.teach p').textContent += t;
   },
   // 小结：回头看开始时的猜想
   end(el, c, talk, done) { el.innerHTML = `<div class="sumup"><ol>${c.list.map(x => `<li>${fmt(x)}</li>`).join('')}</ol>${LS.guess ? `<p>开始时你猜：${fmt(LS.guess)}。${fmt(c.back)}</p>` : ''}</div>`; done(); },
@@ -576,7 +646,7 @@ function dailySet(key, g, u, m) { // 用日期和选手当种子出题，同一�
   try {
     const seen = new Set(), out = [], all = (LESSONS[g] || []).filter(L => L[0] <= u), cur = shuffle(all.filter(L => L[0] === u)), old = shuffle(all.filter(L => L[0] < u)); let turn = 0;
     const sig = d => d.q + (d.a ?? d.n ?? '') + (d.items ? d.items.map(x => x.s) : '');
-    const add = (id, t, L) => { let d, k = 0; do { d = L ? { ...L[4](), u: L[0] } : GEN[id](g, t, u); } while (seen.has(sig(d)) && ++k < 40); seen.add(sig(d)); out.push({ id, d, L }); };
+    const add = (id, t, L) => { let d, k = 0; do { d = L ? { ...lgen(L), u: L[0] } : gen(id, g, t, u); } while (seen.has(sig(d)) && ++k < 40); seen.add(sig(d)); out.push({ id, d, L }); };
     const lesson = () => { const a = turn++ % 2 && old.length ? old : cur.length ? cur : old, L = a.shift(); if (!L) return add('boss', 2); a.push(L); add(L[3], 1, L); }; // 正在学的单元和学过的轮着来
     if (m) { // 学新单元的日子：新课学到哪里，就只考到哪里，其余是以前学过的
       const mine = (LESSONS[g] || []).filter(L => L[0] === m.u && m.t.includes(L[1])), bu = m.ch ? m.u : m.u - 1; let a = 0, b = 0;
@@ -733,7 +803,7 @@ function drawCal() {
   if (CAL.d) { const [, m, d] = CAL.d.split('-'), x = CAL.d in p.dp ? info(CAL.d) : null, dl = progOf(p, CAL.d), go = x ? (CAL.d === t ? (dl ? '接着重闯' : '重新闯关') : dl ? '接着重练' : '重练这一天') : dl ? '接着做' : CAL.d === t ? '去寻宝' : '补做这一天';
     box = `<h2>${m}月${d}日</h2>` + (x ? `<div class="cd"><div><b>${x.f} / ${x.n}</b>一次答对</div><div><b>${Math.round(x.f / x.n * 100)}%</b>答对比例</div>${x.q && !x.q.old ? `<div><b>${Math.max(1, Math.round(x.q.s / 60))} 分钟</b>做题时间</div>` : ''}<div><b>${x.mn ? `${x.mn} 分钟` : CAL.d === t ? '还没开' : '没有'}</b>宝箱加时</div></div>${x.q?.re ? `<p>${x.q.re.on === CAL.d || CAL.d === t ? '重新闯关' : '重练'}最好的一次：${x.q.re.f} / ${x.q.re.n}</p>` : ''}${x.q && !x.q.old ? `<div class="cst">${x.q.st.map((s, i) => `<span>第 ${i + 1} 关 ${s ? [1, 2, 3].map(j => star(j <= s, 20)).join('') : '没做到'}</span>`).join('')}</div>${x.q.w.length ? `<h3>没有一次答对的题</h3><div class="wr">${x.q.w.map(w => `<span>${fmt(w)}</span>`).join('')}</div>` : '<p>全部一次答对！</p>'}` : '<p>这一天还没有记录每道题的详情。</p>'}` : dl ? `<p>还没做完：做了 ${dl.a} 题，一次答对 ${dl.f} 题。</p>` : `<p>这一天没有完成寻宝${p.days[CAL.d] ? '，做过“学一学”的练习' : ''}。</p>`) + `<button class="big sun" style="width:100%;margin-top:12px" data-a="calGo:${CAL.d}">${lab(go, 'play')}</button>${CAL.d === t && !x ? '' : `<p class="calt">${x && CAL.d === t ? '重新闯关会换一套题，宝箱按今天最好的一次算' : x ? '重练只记成绩，不加时' : MAKEUP ? '补做也有宝箱' : '补做只记成绩，不加时'}。</p>`}`; }
   show(`<div class="sheet"><div class="bar"><button class="rnd" data-a="${CAL.back}" aria-label="返回">${icon('back')}</button><h2>${esc(p.name)}的日历</h2></div><div class="wrap calw"><div class="box"><div class="calh"><button class="rnd" data-a="calMove:-1" aria-label="上个月">${icon('back')}</button><h2>${CAL.y}年${CAL.m}月</h2><button class="rnd" data-a="calMove:1" aria-label="下个月" ${CAL.y === ty && CAL.m === tm ? 'disabled' : ''}>${icon('next')}</button></div><div class="calg">${[...'日一二三四五六'].map(x => `<i>${x}</i>`).join('')}${'<i></i>'.repeat(pad0)}${keys.map(cell).join('')}</div><p class="calt">这个月寻宝 ${done.length} 天，加时一共 ${min} 分钟</p></div><div class="box cald">${box}</div></div></div>`, drawCal);
-  if (K && CAL.back === 'map' && CAL.d in p.dp) { const x = info(CAL.d); auto(`${CAL.d.split('-')[1]}月${CAL.d.split('-')[2]}日，一次答对 ${x.f} 题。${x.mn ? `加时 ${x.mn} 分钟。` : ''}`); }
+  if (K && CAL.back === 'map' && CAL.d in p.dp) { const x = info(CAL.d); auto(`${CAL.d.split('-')[1]}月${CAL.d.split('-')[2]}日。一次答对 ${x.f} 题。${x.mn ? `加时 ${x.mn} 分钟。` : ''}`); }
 }
 
 /* ---------- 90 秒挑战赛 ---------- */
