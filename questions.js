@@ -8,7 +8,10 @@ const same = (a, b) => Math.abs(a - b) < 1e-6;
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const com = n => { const [i, d] = String(fix(n)).split('.'); return (i.length > 4 ? i.replace(/\B(?=(\d{3})+$)/g, ',') : i) + (d ? '.' + d : ''); };
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const fmt = s => esc(s).replace(/(\d+|\?)\/(\d+|\?)/g, '<span class="fr"><i>$1</i><i>$2</i></span>'); // 分数竖着写
+// 分数竖着写；【】〔〕〈〉是填空的格子：填好的、正在填的、还没到的
+const fm = s => esc(s).replace(/(\d+|\?)\/(\d+|\?)/g, '<span class="fr"><i>$1</i><i>$2</i></span>').replace(/【([\d.,]+)】/g, '<u class="ok">$1</u>').replace(/〔〕/g, '<u class="now">?</u>').replace(/〈〉/g, '<u></u>').replace(/(<u[^>]*>[^<]*<\/u>)\/(\d+)/g, '<span class="fr"><i>$1</i><i>$2</i></span>');
+// 有中文的句子包一层，记住中文原句，换语言时按原句重画
+const fmt = s => /[\u4e00-\u9fff]/.test(s) ? `<span class="x" data-z="${esc(s)}">${fm(s)}</span>` : fm(s);
 const range = (a, b, s = 1) => Array.from({ length: Math.floor((b - a) / s + 1e-9) + 1 }, (_, i) => fix(a + i * s));
 
 const UNITS = [null,
