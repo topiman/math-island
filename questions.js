@@ -294,7 +294,8 @@ const SCA = [null, [
   [0, 2, () => { const p = pick([15, 35, 45, 60, 80]), k = R(3, 12) * 5; return E_(`${k * 20} 的 ${p}%`, k * p / 5, 3); }],
   [0, 3, () => { const b = pick([4, 5, 8]), k = R(3, 12) * 5; return E_(`${k * 3} ÷ 3/${b}`, k * b, 3); }],
 ]];
-function genScale(g, t, u) {
+function genScale(g, t, u) { let d; do d = scale1(g, t, u); while (d.tray.length < 4); return d; }
+function scale1(g, t, u) {
   const c = draw(SCA[g], uOf(g, u), t), M = 10 ** (String(c.a).split('.')[1] || '').length, L = Math.round(c.a * M), n = L < 8 ? 2 : c.n;
   let ps, guard = 0; // 把总数拆成 n 个不同的砝码，再加干扰砝码
   do {

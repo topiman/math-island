@@ -345,7 +345,7 @@ MECH.pick = (el, d) => {
 /* ---------- 学一学：讲解 + 练习 ---------- */
 const lessons = () => LESSONS[me.g] || [];
 acts.learn = () => {
-  hush(); const u = unit(me), row = L => `<button class="tier" data-a="lesson:${L[1]}"><span>${L[2]}</span>${[1, 2, 3].map(k => star((me.st['L-' + L[1]] || 0) >= k, 26)).join('')}</button>`;
+  hush(); const u = unit(me), row = L => `<button class="tier" data-a="lesson:${L[1]}"><span>${L[2]}${Array.isArray(L[5][0]) ? '' : ' <em class="new">动手学</em>'}</span>${[1, 2, 3].map(k => star((me.st['L-' + L[1]] || 0) >= k, 26)).join('')}</button>`;
   const now = lessons().filter(L => L[0] <= u), next = lessons().filter(L => L[0] > u);
   const group = ls => [...new Set(ls.map(L => L[0]))].map(n => `<div class="box"><h3>第 ${n} 单元　${UNITS[me.g][n - 1]}</h3><p class="intro">${INTRO[me.g][n - 1]}</p><div class="tiers">${ls.filter(L => L[0] === n).map(row).join('')}</div></div>`).join('');
   show(`<div class="sheet"><div class="bar"><button class="rnd" data-a="map" aria-label="返回">${icon('back')}</button><h2>学一学</h2></div><div class="wrap"><p style="margin-bottom:14px">一步一步看图讲解，中间有小问题，看完做 5 道同样的题。</p><div class="cols">${group(now)}</div>${next.length ? `<h2 style="margin:8px 0 14px">学校还没学到，可以先看看</h2><div class="cols">${group(next)}</div>` : ''}</div></div>`);
@@ -354,7 +354,8 @@ let LS = null;
 acts.lesson = id => { LS = { L: lessons().find(L => L[1] === id), i: 0 }; slide(); };
 acts.turn = k => { LS.i += +k; slide(); };
 function slide() {
-  const { L, i } = LS, st = L[5], [pic, text, opts, right, why] = st[i], end = i === st.length - 1;
+  const { L, i } = LS, st = L[5]; if (!Array.isArray(st[i])) return handsOn(L, st, i);
+  const [pic, text, opts, right, why] = st[i], end = i === st.length - 1;
   show(`<div class="play" style="--sky:#fff3c4"><div class="bar"><button class="rnd" data-a="learn" aria-label="返回">${icon('back')}</button><h2 class="grow">${L[2]}</h2><button class="rnd" data-a="read" aria-label="读出来">${icon('say')}</button></div><div class="board">${pic}</div><div class="tip teach">${critter(me.av)}<p>${fmt(text)}</p></div>${opts ? `<div class="row mid try">${opts.map(o => `<button class="big sun">${fmt(o)}</button>`).join('')}</div>` : ''}<div class="row mid" style="padding:0 14px 18px"><button class="big wht" data-a="turn:-1" ${i ? '' : 'disabled'}>上一步</button><b>${i + 1} / ${st.length}</b>${end ? `<button class="big" data-a="prac:${L[1]}">开始练习</button>` : '<button class="big sun" data-a="turn:1">下一步</button>'}</div></div>`);
   $$('.try button').forEach((b, k) => b.addEventListener('click', () => { // 讲解中间的小问题：不计分，答错可以再选
     const ok = k === right, m = ok ? `对了！${why}` : '再想一想，换一个试试。';
@@ -363,7 +364,82 @@ function slide() {
   }));
   if (me.g < 3) say(text);
 }
-acts.read = () => say(LS.L[5][LS.i][1]);
+acts.read = () => say($('.teach p').textContent);
+
+/* 动手学：每一步是一个活动，做完才亮“下一步” */
+function handsOn(L, st, i) {
+  const c = st[i], end = i === st.length - 1, first = c.text || c.say[0];
+  show(`<div class="play hands" style="--sky:#fff3c4"><div class="bar"><button class="rnd" data-a="learn" aria-label="返回">${icon('back')}</button><h2>${L[2]}</h2><div class="dots">${st.map((x, k) => `<i class="${k < i ? 'past' : k === i ? 'now' : ''}"></i>`).join('')}</div><button class="rnd" data-a="read" aria-label="读出来">${icon('say')}</button></div>
+  <div class="act"><b class="tag">${c.tag}</b><div class="stage"></div></div><div class="tip teach" aria-live="polite">${critter(me.av)}<p>${fmt(first)}</p></div><div class="row mid" style="padding:0 14px 18px"><button class="big wht" data-a="turn:-1" ${i ? '' : 'disabled'}>上一步</button><button class="big sun" id="go" data-a="${end ? `prac:${L[1]}` : 'turn:1'}" disabled>${end ? '开始练习' : '下一步'}</button></div></div>`);
+  const talk = (t, good) => { $('.teach p').innerHTML = fmt(t); $('.teach').classList.toggle('good', !!good); if (me.g < 3) say(t); };
+  const done = t => { if (t) talk(t, true); $('#go').disabled = false; $('#go').classList.add('ready'); };
+  ACT[c.k]($('.stage'), c, talk, done); if (me.g < 3) say(first);
+}
+const ACT = {
+  // 先猜：没有对错，记下来，最后再回头看
+  guess(el, c, talk, done) {
+    el.innerHTML = `<div class="scene">${c.pic}</div><div class="row mid">${c.opts.map(o => `<button class="big">${fmt(o)}</button>`).join('')}</div>`;
+    $$('.row button', el).forEach(b => b.onclick = () => { $$('.row button', el).forEach(x => x.classList.toggle('sel', x === b)); LS.guess = b.textContent; sfx.tap(); done(c.after); });
+  },
+  // 把 b 个苹果一个一个放进十格盒
+  ten(el, { a, b }, talk, done) {
+    let n = 0; el.innerHTML = `<div class="tens2">${[0, 1].map(f => `<div class="ten">${range(0, 9).map(i => `<span data-i="${f * 10 + i}">${f * 10 + i < a ? '<i class="ap"></i>' : ''}</span>`).join('')}</div>`).join('')}</div><div class="sumline"></div><div class="pile">${range(1, b).map(() => '<i class="ap blue"></i>').join('')}</div>`;
+    const line = () => { const k = a + n; $('.sumline', el).textContent = k <= 10 ? `${a} + ${n} = ${k}` : `10 + ${k - 10} = ${k}`; }; line();
+    const put = x => { x.remove(); const s = $(`[data-i="${a + n}"]`, el); n++; s.innerHTML = '<i class="ap blue pop"></i>'; line(); tone([420 + n * 50], .07);
+      if (a + n === 10) { $('.ten', el).classList.add('full'); sfx.ok(); talk(n === b ? '满 10 个了！' : `满 10 个了！用掉了 ${n} 个，还剩 ${b - n} 个。把剩下的放到第二盒。`, true); }
+      if (n === b) done(a + b > 10 ? `1 盒是 10 个，外面 ${a + b - 10} 个，一共 ${a + b} 个。你把 ${b} 分成了 ${10 - a} 和 ${a + b - 10}！` : `一共 ${a + b} 个。`); };
+    $$('.pile .ap', el).forEach(x => { let sx, sy; // 能拖，也能点一下
+      x.onpointerdown = e => { sx = e.clientX; sy = e.clientY; try { x.setPointerCapture(e.pointerId); } catch { } x.classList.add('held'); e.preventDefault(); };
+      x.onpointermove = e => { if (sx != null) x.style.transform = `translate(${e.clientX - sx}px,${e.clientY - sy}px) scale(1.15)`; };
+      x.onpointercancel = () => { sx = null; x.style.transform = ''; x.classList.remove('held'); };
+      x.onpointerup = e => { if (sx == null) return; const far = Math.hypot(e.clientX - sx, e.clientY - sy) > 14, box = $('.tens2', el).getBoundingClientRect(), hit = e.clientY < box.bottom + 20 && e.clientY > box.top - 40; sx = null; if (!far || hit) put(x); else { x.style.transform = ''; x.classList.remove('held'); } };
+    });
+  },
+  // 试一试把 b 怎么分，才能把 a 凑成 10
+  split(el, { a, b }, talk, done) {
+    let x = 1; const need = 10 - a, draw = () => {
+      el.innerHTML = `<div class="spl"><div class="bub1">${a}</div><b>+</b><div class="tree"><div class="bub1 blue">${b}</div><svg viewBox="0 0 200 40"><path d="M90 0L40 40M110 0L160 40" stroke="#0c2350" stroke-width="5"/></svg><div class="row mid"><div class="bub1 blue">${x}</div><div class="bub1 blue">${b - x}</div></div></div></div><div class="row mid"><button class="rnd" ${x <= 1 ? 'disabled' : ''} aria-label="少分一个">${icon('minus')}</button><div class="sumline">${a} + ${x} = ${a + x}</div><button class="rnd" ${x >= b - 1 ? 'disabled' : ''} aria-label="多分一个">${icon('plus')}</button></div>`;
+      const [m, p] = $$('.rnd', el); m.onclick = () => { x--; go(); }; p.onclick = () => { x++; go(); };
+    }, go = () => { draw(); if (x === need) { sfx.ok(); $('.spl', el).classList.add('yes'); done(`${a} + ${x} 正好是 10，还剩 ${b - x}。所以 ${a} + ${b} = 10 + ${b - x} = ${a + b}。`); } else { sfx.tap(); talk(x < need ? `${a} + ${x} = ${a + x}，还不到 10，再多分一个。` : `${a} + ${x} = ${a + x}，超过 10 了，少分一个。`); } };
+    draw();
+  },
+  // 两个小伙伴两种想法，都看过再选
+  ways(el, c, talk, done) {
+    const seen = new Set(), open = k => { seen.add(k); $$('.who2 button', el).forEach((b, j) => b.classList.toggle('sel', j === k)); $('.way', el).innerHTML = c.ways[k].pic; talk(c.ways[k].text); if (seen.size === c.ways.length && !$('.pickw', el)) { el.insertAdjacentHTML('beforeend', `<div class="row mid pickw"><b>${c.ask}</b>${c.ways.map((w, j) => `<button class="big">${w.n}的</button>`).join('')}</div>`); $$('.pickw button', el).forEach((b, j) => b.onclick = () => { $$('.pickw button', el).forEach(x => x.classList.toggle('sel', x === b)); sfx.ok(); done(c.ways[j].like); }); } };
+    el.innerHTML = `<div class="who2">${c.ways.map(w => `<button>${critter(w.pet)}<b>${w.n}</b></button>`).join('')}</div><div class="way"></div>`;
+    $$('.who2 button', el).forEach((b, k) => b.onclick = () => open(k)); $('.way', el).innerHTML = '<p class="tagline">先点一个小伙伴，听听怎么想。</p>';
+  },
+  // 一起做：依次填空，每空给几个数来选
+  fill(el, c, talk, done) {
+    let at = 0; const draw = () => { let k = 0; el.innerHTML = `<div class="eqs">${c.rows.map(x => `<div>${fmt(x.replace(/□/g, () => { const j = k++; return j < at ? `【${c.ans[j]}】` : j === at ? '〔〕' : '〈〉'; })).replace(/【(\d+)】/g, '<u class="ok">$1</u>').replace(/〔〕/g, '<u class="now">?</u>').replace(/〈〉/g, '<u></u>').replace(/(<u[^>]*>[^<]*<\/u>)\/(\d+)/g, '<span class="fr"><i>$1</i><i>$2</i></span>')}</div>`).join('')}</div>${at < c.ans.length ? `<div class="row mid">${c.opts[at].map(o => `<button class="big sun">${o}</button>`).join('')}</div>` : ''}`;
+      $$('.row button', el).forEach(b => b.onclick = () => { if (+b.textContent === c.ans[at]) { sfx.ok(); at++; draw(); at < c.ans.length ? talk(c.say[at]) : done(c.end); } else { sfx.no(); b.disabled = true; talk(c.hint[at]); } }); };
+    draw();
+  },
+  // 找错误：点出错在哪一行
+  wrong(el, c, talk, done) {
+    el.innerHTML = `<div class="lines">${critter(c.pet)}<div>${c.rows.map(x => `<button>${fmt(x)}</button>`).join('')}</div></div>`;
+    const bs = $$('.lines button', el); bs.forEach((b, k) => b.onclick = () => { if (k === c.bad) { bs.forEach(x => x.disabled = true); b.classList.add('bad'); b.insertAdjacentHTML('beforeend', `<em>${fmt(c.fix)}</em>`); sfx.ok(); done(c.why); } else { sfx.no(); talk(c.no[k] || '这一行没有错，再看看别的行。'); } });
+  },
+  // 把两条分数条切成一样大的小份
+  cut(el, { a, b, story }, talk, done) {
+    const F = [a, b], m = [1, 1], col = [RED, BLU]; let ok = false;
+    el.innerHTML = F.map((f, k) => `<div class="cutrow"><div class="cb"></div><b class="lab"></b><div class="cuts"><small>每份再切成</small>${[1, 2, 3, 4, 5].map(x => `<button data-k="${k}" data-m="${x}">${x}</button>`).join('')}</div></div>`).join('');
+    const draw = () => { const D = F.map((f, k) => f[1] * m[k]), eq = D[0] === D[1]; F.forEach(([n, d], k) => { const row = $$('.cutrow', el)[k];
+      $('.cb', row).innerHTML = range(0, D[k] - 1).map(i => `<i style="background:${i < n * m[k] ? col[k] : '#fff'};${(i + 1) % m[k] ? 'border-right:2px dashed #0c235099' : 'border-right:4px solid #0c2350'}"></i>`).join('');
+      $('.lab', row).innerHTML = fmt(m[k] > 1 ? `${n}/${d} = ${n * m[k]}/${D[k]}` : `${n}/${d}`); $$('.cuts button', row).forEach(x => x.classList.toggle('sel', +x.dataset.m === m[k])); });
+      if (eq && !ok) { ok = true; const [x, y] = F.map((f, k) => f[0] * m[k]); sfx.ok(); $$('.cutrow', el).forEach(r => r.classList.add('same')); done(`两条都切成了 ${D[0]} 小份，每份一样大！${x} 份和 ${y} 份，${x > y ? '上面' : '下面'}多。所以 ${F[x > y ? 0 : 1].join('/')} 大。${story || ''}`); }
+      return D; };
+    draw(); $$('.cuts button', el).forEach(x => x.onclick = () => { if (ok) return; m[+x.dataset.k] = +x.dataset.m; sfx.tap(); const D = draw(); if (!ok) talk(`上面一共 ${D[0]} 小份，下面一共 ${D[1]} 小份。还不一样多，再切切看。`); });
+  },
+  // 分类：把卡片放进三个框
+  sort(el, c, talk, done) {
+    let left = [...c.items]; const put = []; const draw = () => { el.innerHTML = `<div class="bigcard">${left.length ? `${vis.bars([[...left[0], YEL, ' ']])}<b>${fmt(left[0].join('/'))}</b>` : '<b>全部分好了！</b>'}</div><div class="bins">${c.bins.map((b, k) => `<button data-b="${k}" ${left.length ? '' : 'disabled'}><b>${b}</b><span>${put.filter(p => p[1] === k).map(p => fmt(p[0].join('/'))).join('')}</span></button>`).join('')}</div>`;
+      $$('.bins button', el).forEach(b => b.onclick = () => { const [n, d] = left[0], v = 2 * n < d ? 0 : 2 * n === d ? 1 : 2; if (+b.dataset.b === v) { sfx.ok(); put.push([left.shift(), v]); draw(); left.length ? talk(`对！${d} 份的一半是 ${fix(d / 2)} 份，${n} 份${['不到一半', '正好一半', '超过一半'][v]}。下一个呢？`) : done(c.end); } else { sfx.no(); talk(`看分母：一共 ${d} 份，一半是 ${fix(d / 2)} 份。它涂了 ${n} 份。`); } }); };
+    draw();
+  },
+  // 小结：回头看开始时的猜想
+  end(el, c, talk, done) { el.innerHTML = `<div class="sumup"><ol>${c.list.map(x => `<li>${fmt(x)}</li>`).join('')}</ol>${LS.guess ? `<p>开始时你猜：${fmt(LS.guess)}。${fmt(c.back)}</p>` : ''}</div>`; done(); },
+};
 acts.prac = id => { const L = lessons().find(L => L[1] === id); S = { L, id: L[3], t: 1, i: 0, N: 5, first: 0, seen: [], hits: 0 }; round(); };
 function learned() {
   const n = S.first, st = n >= 5 ? 3 : n >= 3 ? 2 : 1, k = 'L-' + S.L[1], got = n + (st > (me.st[k] || 0) ? 5 : 0) + (S.bonus || 0), ls = lessons(), nx = ls[ls.indexOf(S.L) + 1];
