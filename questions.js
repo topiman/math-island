@@ -408,5 +408,5 @@ function seeded(key, f) {
 }
 const poolN = id => id === 'boss' ? 30 : 16, LPOOL = 30;
 const genAt = (id, g, t, u, j) => seeded(`${g},${id},${t},${u},${j}`, () => GEN[id](g, t, u)), lgenAt = (L, j) => seeded(L[1] + j, L[4]);
-const gen = (id, g, t, u) => g === 1 || g === 4 ? genAt(id, g, t, u, R(0, poolN(id) - 1)) : GEN[id](g, t, u), lgen = L => lgenAt(L, R(0, LPOOL - 1));
-if (typeof module !== 'undefined') module.exports = { R, seeded, poolN, LPOOL, genAt, lgenAt, gen, lgen, pick, shuffle, fix, gcd, com, range, Q, plus, minus, hole, DEN, CALC, ABA, DIA, FR, hourC, halfC, shade, expanded, roundTo, fmt, calc, choices, GEN, bubbleOK, STAGES, skillName, UNITS, DEFU, askText, solved, same };
+const gen = (id, g, t, u) => g === 1 || g === 4 ? genAt(id, g, t, u, R(0, poolN(id) - 1)) : GEN[id](g, t, u), lgen = L => lgenAt(L, R(0, (L[6] || LPOOL) - 1));
+if (typeof module !== 'undefined') module.exports = { R, seeded, poolN, LPOOL, genAt, lgenAt, gen, lgen, pick, shuffle, fix, gcd, com, range, Q, plus, minus, hole, pp, DEN, CALC, ABA, DIA, FR, hourC, halfC, shade, expanded, roundTo, fmt, calc, choices, GEN, bubbleOK, STAGES, skillName, UNITS, DEFU, askText, solved, same };

@@ -56,5 +56,5 @@ const WORDS = {
   g1a: 'add sum equation', g1b: 'subtract diff', g1c: 'unknown equation', g1o: 'more fewer diff', g1d: 'make10 sum', g1p: 'doubles sum', g1e: 'subtract diff', g1f: 'teen ten ones', g1g: 'add sum make10',
   g1h: 'tens ones', g1r: 'tens ones equal', g1i: 'two gt lt', g1j: 'more10 less10', g1k: 'tens ones sum', g1q: 'two tens ones', g1l: 'length longer shorter', g1s: 'tri sq rect circle side corner', g1n: 'half fourth', g1m: 'hh mh oclock halfpast',
   g4a: 'factor pair', g4b: 'multiple prime comp', g4q: 'num den nline', g4c: 'equiv num den', g4d: 'cden gt lt', g4f: 'whole frac', g4g: 'mixed whole frac', g4e: 'num den', g4r: 'whole frac', g4h: 'tenths hund', g4i: 'dec dpoint tenths hund', g4v: 'dec tenths hund', g4j: 'round digit place', g4t: 'digit place gt lt', g4k: 'sum diff regroup',
-  g4l: 'times km kg', g4m: 'product pprod', g4n: 'quot pquot', g4s: 'quot rem divi', g4o: 'angle right acute obtuse straight', g4p: 'sym para perp',
+  g1w: 'more fewer equation', g4w: 'times equation', g4l: 'times km kg', g4m: 'product pprod', g4n: 'quot pquot', g4s: 'quot rem divi', g4o: 'angle right acute obtuse straight', g4p: 'sym para perp',
 };
