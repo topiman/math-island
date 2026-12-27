@@ -3,6 +3,9 @@ const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [..
 const GN = ['', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级'];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
+// 英语在 english.js 里，这里只把要用的东西交给它（用到时才取，所以可以写在最前面）
+const acts = {}, ENG = EnglishGame({ $, $$, acts, get me() { return me; }, set me(p) { me = p; }, get db() { return db; }, get screen() { return screen; }, today, island: id => island(id), show: (...a) => show(...a), later: (...a) => later(...a), hush: () => hush(), hand: (...a) => hand(...a), confetti: () => confetti(), touch: p => touch(p), kid: p => kid(p), lab: (...a) => lab(...a), purse: p => purse(p), sfx: { ok: () => sfx.ok(), no: () => sfx.no(), win: () => sfx.win(), pop: () => sfx.pop(), tap: () => sfx.tap() } });
+
 /* ---------- 存档：本机保存；登录 Claude 时再同步到账号 ---------- */
 const QUEST = '每日寻宝'; // 每日闯关的名字，要改就改这里
 const OLD = false; // 改成 true，小岛、勇者塔、90 秒挑战赛、双人拔河的入口就回来
@@ -25,6 +28,7 @@ function merge(a, b) { // 两份存档合并：进度取多的，名字年级取
   r.dq = { ...o.dq }; for (const i in n.dq) if (!r.dq[i] || n.dq[i].f >= r.dq[i].f) r.dq[i] = n.dq[i];
   r.bc = Math.max(a.bc || 0, b.bc || 0); r.gh = { ...a.gh }; for (const i in b.gh) if (!r.gh[i] || b.gh[i].s > r.gh[i].s) r.gh[i] = b.gh[i];
   r.sk = { ...o.sk }; for (const i in n.sk) if (!r.sk[i] || n.sk[i][1] >= r.sk[i][1]) r.sk[i] = n.sk[i].map(Number);
+  if (a.eg || b.eg) r.eg = ENG.merge(n.eg, o.eg); // 英语的进度
   return r;
 }
 const canon = x => Array.isArray(x) ? '[' + x.map(canon) + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().map(k => k + ':' + canon(x[k])) + '}' : JSON.stringify(x);
@@ -202,7 +206,6 @@ function hand(get, wait) {
   }, wait);
 }
 document.addEventListener('pointerdown', () => { if ($('.hand') || handGet) { $('.hand')?.remove(); if (handGet && me) hand(handGet, 9000); } }, true);
-const acts = {};
 // 换语言：画面不重画，只换文字，已经填的答案、摆好的东西都不动
 acts.lang = l => {
   const ks = ['zh', 'bi', 'en'].filter(k => k !== 'en' || UNIT_EN[me.g]); if (l === langOf(me)) l = ks[(ks.indexOf(l) + 1) % ks.length]; // 再点一次就换下一种
@@ -225,7 +228,7 @@ acts.home = () => {
   hush();
   const ps = alive();
   show(`<div class="home"><div class="sky"><header><h1>数学岛挑战赛</h1><p>今天谁来闯关？</p></header><div class="crew">${[5, 0, 4, 2].map(i => critter(i)).join('')}</div></div>
-  <div class="who">${ps.map(p => { const w = nowOn(p); return `<div class="card">${critter(p.av)}<div><b>${esc(p.name)}</b>${GN[p.g]}　${coin} ${purse(p)}</div><div class="now"><b>${w.t}</b>${w.bar}<span>${w.n}</span>${unitTxt(p) ? `<small>${unitTxt(p)}</small>` : ''}</div><button class="go" data-a="map:${esc(p.id)}" aria-label="${esc(p.name)}，${w.t}${w.n && '，' + w.n}，开始"></button><button class="edit" data-a="edit:${esc(p.id)}" aria-label="修改名字和年级">${icon('pen')}</button></div>`; }).join('')}</div>
+  <div class="who">${ps.map(p => { const w = nowOn(p); return `<div class="card">${critter(p.av)}<div><b>${esc(p.name)}</b>${GN[p.g]}　${coin} ${purse(p)}</div><div class="now"><b>${w.t}</b>${w.bar}<span>${w.n}</span>${unitTxt(p) ? `<small>${unitTxt(p)}</small>` : ''}</div><button class="go" data-a="map:${esc(p.id)}" aria-label="${esc(p.name)}，${w.t}${w.n && '，' + w.n}，开始"></button><button class="edit" data-a="edit:${esc(p.id)}" aria-label="修改名字和年级">${icon('pen')}</button>${ENG.card(p)}</div>`; }).join('')}</div>
   ${saveNote()}<div class="row mid foot">${OLD ? '<button class="big" data-a="duel">双人拔河</button>' : ''}${ps.length < 4 ? '<button class="big wht" data-a="add">加一位选手</button>' : ''}<button class="big wht" data-a="parent">家长看这里</button></div></div>`, acts.home);
 };
 acts.keep = () => modal(framed
@@ -1044,7 +1047,7 @@ acts.pet = i => {
 const pack = () => btoa(unescape(encodeURIComponent(JSON.stringify({ ps: db.ps }))));
 acts.parent = () => {
   show(`<div class="sheet zho"><div class="bar"><button class="rnd" data-a="home" aria-label="返回">${icon('back')}</button><h2>家长看这里</h2><div class="grow"></div><button class="big wht" style="min-height:52px;font-size:18px" data-a="mute">${db.mute ? '打开声音' : '关闭声音'}</button></div><div class="wrap">
-  ${alive().map(p => { const w = wrongOf(p).slice(0, 10); return `<div class="box"><h2>${esc(p.name)}　${GN[p.g]}　${unitTxt(p)}</h2><p style="margin:6px 0 10px">玩过 ${Object.keys(p.days).length} 天。${(c => c ? `正在学第 ${c.u} 单元“${UNITS[p.g][c.u - 1]}”，完成了 ${c.s} 天。` : '')(cyc(p))}</p><button class="big" style="margin-bottom:14px" data-a="cal:${esc(p.id)}">看日历：每天的成绩</button><h3>宝箱开出的 iPad 加时</h3><div class="wr" style="margin-bottom:14px">${mnRecent(p) || '<span>还没有打开过宝箱</span>'}</div><h3>各种题一次答对的比例</h3>${STAGES.filter(s => OLD || s.id !== 'bubble').map(s => { const v = p.sk[`${p.g}-${s.id}`]; return `<div class="sk"><span>${skillName(s.id, p.g, unit(p))}</span><div><i style="width:${v ? v[0] / v[1] * 100 : 0}%"></i></div><span>${v ? `${v[0]} / ${v[1]}` : '还没练'}</span></div>`; }).join('')}${recent(p) ? `<h3 style="margin-top:12px">最近的挑战赛成绩</h3><div class="wr">${recent(p)}</div>` : ''}${LESSONS[p.g] ? `<p style="margin-top:10px">“学一学”学过 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]]).length} 课，满星 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]] === 3).length} 课，本单元为止共 ${LESSONS[p.g].filter(L => L[0] <= unit(p)).length} 课。</p>` : ''}${w.length ? `<h3 style="margin-top:12px">最近算错的题</h3><div class="wr">${w.map(x => `<span>${fmt(solved(x))}</span>`).join('')}</div>` : ''}</div>`; }).join('')}
+  ${alive().map(p => { const w = wrongOf(p).slice(0, 10); return `<div class="box"><h2>${esc(p.name)}　${GN[p.g]}　${unitTxt(p)}</h2><p style="margin:6px 0 10px">玩过 ${Object.keys(p.days).length} 天。${(c => c ? `正在学第 ${c.u} 单元“${UNITS[p.g][c.u - 1]}”，完成了 ${c.s} 天。` : '')(cyc(p))}</p><button class="big" style="margin-bottom:14px" data-a="cal:${esc(p.id)}">看日历：每天的成绩</button><h3>宝箱开出的 iPad 加时</h3><div class="wr" style="margin-bottom:14px">${mnRecent(p) || '<span>还没有打开过宝箱</span>'}</div><h3>各种题一次答对的比例</h3>${STAGES.filter(s => OLD || s.id !== 'bubble').map(s => { const v = p.sk[`${p.g}-${s.id}`]; return `<div class="sk"><span>${skillName(s.id, p.g, unit(p))}</span><div><i style="width:${v ? v[0] / v[1] * 100 : 0}%"></i></div><span>${v ? `${v[0]} / ${v[1]}` : '还没练'}</span></div>`; }).join('')}${recent(p) ? `<h3 style="margin-top:12px">最近的挑战赛成绩</h3><div class="wr">${recent(p)}</div>` : ''}${LESSONS[p.g] ? `<p style="margin-top:10px">“学一学”学过 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]]).length} 课，满星 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]] === 3).length} 课，本单元为止共 ${LESSONS[p.g].filter(L => L[0] <= unit(p)).length} 课。</p>` : ''}${w.length ? `<h3 style="margin-top:12px">最近算错的题</h3><div class="wr">${w.map(x => `<span>${fmt(solved(x))}</span>`).join('')}</div>` : ''}${ENG.parent(p)}</div>`; }).join('')}
   ${Object.values(db.ps).filter(p => p.del && Object.keys(p.mn || {}).length).map(p => `<div class="box"><h2>${esc(p.name)}（已移除）</h2><h3>宝箱开出的 iPad 加时</h3><div class="wr">${mnRecent(p)}</div></div>`).join('')}
   <div class="box"><h2>题目按什么来出</h2><p style="margin-top:6px">一到五年级按新加坡美国学校使用的 Illustrative Mathematics 教材单元出题，只出现学过的单元和正在学的新单元。</p><h3 style="margin-top:14px">每 ${CYCLE} 天学一个新单元</h3><p>第 1 天在寻宝里学新课，中间接着学和练，第 ${CYCLE} 天是单元挑战。挑战一次答对 ${PASS * 100}% 就升级，接着学下一个单元；没到就再练一天，再挑战。只算做完寻宝的日子，漏一天不要紧。单元学完了就混合复习，年级不会自己变。想跳过或者重学，回首页点选手旁边的铅笔改单元。</p><h3 style="margin-top:14px">中文、双语、英文</h3><p>做题和讲解的右上角有“中、双语、EN”三个按钮，随时可以换，换了还是同一道题，朗读也跟着换。双语是中文讲解，数学名词旁边写着学校课本里的英文，点一下能听发音。EN 是全英文，看不懂就点“中”看一眼。全英文先做了一年级和四年级。</p><h3 style="margin-top:14px">建议这样用</h3><p>每天寻宝一次，一共 5 关，大约 ${GOAL / 60} 分钟。题数会按孩子做题的快慢自动调整，中途退出可以接着玩。闯过的关可以点开，重学新课、换一套题重闯，或者只重做一道题。重闯这一关比原来好，当天的宝箱会跟着变；只重做一道题不改宝箱。有答错的，就去“学一学”看对应的讲解，再做 5 道练习。请孩子把做法讲给您听，比多做几道题更有用。</p><h3 style="margin-top:14px">宝箱的 iPad 加时</h3><p>每人每天开一次，按当天一次答对的比例分档：${[...TIERS].reverse().map(([r, m]) => r ? `${r * 100}% 以上 ${m} 分钟` : `其余 ${m} 分钟`).join('，')}。游戏管不到 iPad 的屏幕使用时间，要由您来加。上面能查到每天开出的分钟数，日期按 iPad 上的日期算。</p></div>
   <div class="box"><h2>存档码</h2><p style="margin:6px 0 10px">${sync === 'on' ? '进度已自动保存到账号。' : framed ? '进度只在这个浏览器里，关掉后可能会丢，请复制下面的存档码。' : '进度保存在这台设备上。'}复制存档码可以备份，也可以粘贴到另一台设备上合并进度。</p><textarea id="code" aria-label="存档码">${pack()}</textarea><div class="row" style="margin-top:12px"><button class="big" data-a="copy">复制</button><button class="big wht" data-a="paste">读取粘贴的存档码</button><span id="msg" aria-live="polite"></span></div></div></div></div>`);
