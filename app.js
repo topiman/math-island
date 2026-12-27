@@ -566,7 +566,7 @@ function handsOn(L, st, i) {
   const done = t => { if (t) talk(t, true); $('#go').disabled = false; $('#go').classList.add('ready'); };
   ACT[c.k]($('.stage'), c, talk, done); const first2 = c.k === 'col' ? LS.tx : first, bs = c.k === 'guess' ? $$('.stage .row button') : []; ears(bs);
   auto(c.k === 'end' ? [first, ...c.list, LS.guess ? c.back : ''] : first2, bs);
-  hand(() => !$('#go').disabled ? [$('#go')] : ({ guess: () => [bs[0], bs[bs.length - 1]], ten: () => [$('.pile .ap'), $('.ten span:empty')], split: () => [$$('.stage .rnd').pop()], ways: () => [$('.pickw button') || $('.who2 button:not(.sel)')], fill: () => [$('.stage .row button:not(:disabled)')], wrong: () => [$('.lines button'), $$('.lines button').pop()], cut: () => [$('.cuts button:not(.sel)')], sort: () => [$('.bins button')], build: () => [$('.mk button:not(:disabled)')], swap: () => [$('.mk button:not(:disabled)')], digits: () => [$('.cols2 button')], spot: () => [$('.spot svg')] })[c.k]?.(), 4500);
+  hand(() => !$('#go').disabled ? [$('#go')] : ({ guess: () => [bs[0], bs[bs.length - 1]], ten: () => [$('.pile .ap'), $('.ten span:empty')], split: () => [$$('.stage .rnd').pop()], ways: () => [$('.pickw button') || $('.who2 button:not(.sel)')], fill: () => [$('.stage .row button:not(:disabled)')], wrong: () => [$('.lines button'), $$('.lines button').pop()], cut: () => [$('.cuts button:not(.sel)')], sort: () => [$('.bins button')], build: () => [$('.mk button:not(:disabled)')], swap: () => [$('.mk button:not(:disabled)')], seg: () => [$('.mk .sun:not(:disabled)')], digits: () => [$('.cols2 button')], spot: () => [$('.spot svg')] })[c.k]?.(), 4500);
 }
 const ACT = {
   // 先猜：没有对错，记下来，最后再回头看
@@ -588,12 +588,12 @@ const ACT = {
       x.onpointerup = e => { if (sx == null) return; const far = Math.hypot(e.clientX - sx, e.clientY - sy) > 14, box = $('.tens2', el).getBoundingClientRect(), hit = e.clientY < box.bottom + 20 && e.clientY > box.top - 40; sx = null; if (!far || hit) put(x); else { x.style.transform = ''; x.classList.remove('held'); } };
     });
   },
-  // 试一试把 b 怎么分，才能把 a 凑成 10
+  // 试一试把 b 怎么分，才能把 a 凑成整十
   split(el, { a, b }, talk, done) {
-    let x = 1; const need = 10 - a, draw = () => {
+    let x = 1; const T = Math.ceil((a + 1) / 10) * 10, need = T - a, draw = () => {
       el.innerHTML = `<div class="spl"><div class="bub1">${a}</div><b>+</b><div class="tree"><div class="bub1 blue">${b}</div><svg viewBox="0 0 200 40"><path d="M90 0L40 40M110 0L160 40" stroke="#0c2350" stroke-width="5"/></svg><div class="row mid"><div class="bub1 blue">${x}</div><div class="bub1 blue">${b - x}</div></div></div></div><div class="row mid"><button class="rnd" ${x <= 1 ? 'disabled' : ''} aria-label="少分一个">${icon('minus')}</button><div class="sumline">${a} + ${x} = ${a + x}</div><button class="rnd" ${x >= b - 1 ? 'disabled' : ''} aria-label="多分一个">${icon('plus')}</button></div>`;
       const [m, p] = $$('.rnd', el); m.onclick = () => { x--; go(); }; p.onclick = () => { x++; go(); };
-    }, go = () => { draw(); if (x === need) { sfx.ok(); $('.spl', el).classList.add('yes'); done(`${a} + ${x} 正好是 10，还剩 ${b - x}。所以 ${a} + ${b} = 10 + ${b - x} = ${a + b}。`); } else { sfx.tap(); talk(x < need ? `${a} + ${x} = ${a + x}，还不到 10，再多分一个。` : `${a} + ${x} = ${a + x}，超过 10 了，少分一个。`); } };
+    }, go = () => { draw(); if (x === need) { sfx.ok(); $('.spl', el).classList.add('yes'); done(`${a} + ${x} 正好是 ${T}，还剩 ${b - x}。所以 ${a} + ${b} = ${T} + ${b - x} = ${a + b}。`); } else { sfx.tap(); talk(x < need ? `${a} + ${x} = ${a + x}，还不到 ${T}，再多分一个。` : `${a} + ${x} = ${a + x}，超过 ${T} 了，少分一个。`); } };
     draw();
   },
   // 两个小伙伴两种想法，都看过再选
@@ -628,7 +628,7 @@ const ACT = {
   sort(el, c, talk, done) {
     const frac = Array.isArray(c.items[0]) && typeof c.items[0][0] === 'number', half = ([n, d]) => 2 * n < d ? 0 : 2 * n === d ? 1 : 2; // 分数和一半比，或者 [文字, 第几个框, 为什么]
     const its = c.items.map(x => frac ? { t: x.join('/'), b: half(x), pic: vis.bars([[...x, YEL, ' ']]), yes: `对！${x[1]} 份的一半是 ${fix(x[1] / 2)} 份，${x[0]} 份${['不到一半', '正好一半', '超过一半'][half(x)]}。`, no: `看分母：一共 ${x[1]} 份，一半是 ${fix(x[1] / 2)} 份。它涂了 ${x[0]} 份。` } : { t: x[0], b: x[1], yes: `对！${x[2]}`, no: x[2] });
-    let at = 0; const draw = () => { const x = its[at]; el.innerHTML = `<div class="bigcard">${x ? `${x.pic || ''}<b class="${x.pic ? '' : 'card1'}">${fmt(x.t)}</b>` : '<b>全部分好了！</b>'}</div><div class="bins" style="grid-template-columns:repeat(${c.bins.length},1fr)">${c.bins.map((b, k) => `<button ${x ? '' : 'disabled'} data-t="${b}"><b>${b}</b><span>${its.slice(0, at).filter(p => p.b === k).map(p => `<q>${fmt(p.t)}</q>`).join('')}</span></button>`).join('')}</div>`; ears($$('.bins button', el));
+    let at = 0; const draw = () => { const x = its[at]; el.innerHTML = `<div class="bigcard">${x ? `${x.pic || ''}<b class="${x.pic ? '' : x.t.length > 11 ? 'card1 lng' : 'card1'}">${fmt(x.t)}</b>` : '<b>全部分好了！</b>'}</div><div class="bins" style="grid-template-columns:repeat(${c.bins.length},1fr)">${c.bins.map((b, k) => `<button ${x ? '' : 'disabled'} data-t="${b}"><b>${b}</b><span>${its.slice(0, at).filter(p => p.b === k).map(p => `<q class="${p.t.length > 11 ? 'lng' : ''}">${fmt(p.t)}</q>`).join('')}</span></button>`).join('')}</div>`; ears($$('.bins button', el));
       $$('.bins button', el).forEach((b, k) => b.onclick = () => { if (k === x.b) { sfx.ok(); at++; draw(); at < its.length ? talk(x.yes) : done(x.yes + c.end); } else { sfx.no(); talk(x.no); } }); };
     draw();
   },
@@ -658,6 +658,12 @@ const ACT = {
   spot(el, { lo, hi, step, a, from = null, lab = x => x, end }, talk, done) {
     let v = from, ok = false; const n = Math.round((hi - lo) / step), draw = () => { el.innerHTML = `<div class="scene spot">${vis.line(lo, hi, step, v, [], lab)}</div>`;
       const s = $('svg', el); s.addEventListener('click', e => { if (ok) return; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()), k = Math.max(0, Math.min(n, Math.round((q.x - 40) / 720 * n))); v = fix(lo + k * step); ok = same(v, a); draw(); if (ok) { sfx.ok(); done(end); } else { sfx.no(); talk(v < a ? '还不到，再往右找一找。' : '过头了，往左找一找。'); } }); };
+    draw();
+  },
+  // 一段一段接彩条：一个数是另一个的几倍，也用来换单位
+  seg(el, { a, n, A, B, end }, talk, done) {
+    let k = 1; const draw = () => { const ok = k === n; el.innerHTML = `<div class="scene">${vis.tape([[A, [[a, a, "#8cc4ff"]]], [B, range(1, k).map(() => [a, a, RED])]], a * (n + 1))}</div><div class="sumline">${k} × ${a} = ${k * a}</div><div class="row mid mk"><button class="big wht" ${ok || k < 2 ? 'disabled' : ''}>减一段</button><button class="big sun" ${ok || k > n ? 'disabled' : ''}>接一段</button></div>`;
+      const [m, p] = $$('.mk button', el); m.onclick = () => { k--; go(); }; p.onclick = () => { k++; go(); }; ears([m, p]); }, go = () => { draw(); if (k === n) { sfx.ok(); done(end); } else { sfx.tap(); talk(`现在有 ${k} 段，一共是 ${k * a}。`); } };
     draw();
   },
   // 上下对齐，点出最先分出大小的那一位
