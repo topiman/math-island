@@ -80,7 +80,7 @@ function nowOn(p) {
 }
 const known = p => L => L[0] <= unit(p) || !!cyc(p)?.t.includes(L[1]); // 已经可以学的课
 const wrongOf = p => p.wrong.filter(w => w.g === p.g && w.v === 2 && (w.u || 0) <= unit(p) + (cyc(p)?.t.length ? 1 : 0)); // v2：按 SAS 教材单元出的题
-const addWrong = (p, d, k) => { p.wrong = [{ q: d.q, a: d.a, h: d.h, ...(d.sp ? { sp: d.sp } : {}), ...(k ? { k } : {}), g: p.g, u: d.u ?? unit(p), v: 2 }, ...p.wrong.filter(w => w.q !== d.q)].slice(0, 30); };
+const addWrong = (p, d, k) => { p.wrong = [{ q: d.q, a: d.a, h: d.h, ...(d.sp ? { sp: d.sp } : {}), ...(k ? { tk: k } : {}), g: p.g, u: d.u ?? unit(p), v: 2 }, ...p.wrong.filter(w => w.q !== d.q)].slice(0, 30); };
 // 嵌在别的网页里时，Safari 关掉就会清空本机存档；独立网址会存进设备
 const framed = (() => { try { return window.top !== window; } catch { return true; } })();
 const homeApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -333,7 +333,7 @@ acts.draft = () => {
 };
 function tip(txt, cls, btn = '') { const e = $('.tip'); if (!e) return; e.className = 'tip ' + cls; $('p', e).innerHTML = fmt(txt); $('.tip>button', e.parentNode)?.remove(); if (btn) e.insertAdjacentHTML('beforeend', btn); if (cls === 'bad' || kid(me)) auto(txt); }
 // 哪里弱：每种题记最近 6 次是不是一次答对（1 对 0 错）。错过 2 次，或者刚刚做错，就算弱；连着对 3 次就过关
-const typeKey = () => { const L = S.L || S.from; if (L) return 'L-' + L[1]; const k = S.d.k || (S.id === 'boss' && typeOf(me.g, S.d)); return k ? (k.includes('-') ? k : 'L-' + k) : `${me.g}-${S.id}`; };
+const typeKey = () => { const L = S.L || S.from; if (L) return 'L-' + L[1]; const k = S.d.tk || (S.id === 'boss' && typeOf(me.g, S.d)); return k ? (k.includes('-') ? k : 'L-' + k) : `${me.g}-${S.id}`; };
 const zeros = r => [...r].filter(x => x === '0').length;
 const isWeak = r => !/111$/.test(r) && (zeros(r) > 1 || r.endsWith('0'));
 function mark(ok) { const k = typeKey(), o = me.wk?.[k] || { r: '' }, r = (o.r + (ok ? 1 : 0)).slice(-6), c = isWeak(r) ? 0 : isWeak(o.r) ? today() : o.c; me.wk = { ...me.wk, [k]: { r, d: today(), ...(c ? { c } : {}) } }; }
