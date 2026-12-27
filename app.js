@@ -277,9 +277,9 @@ function round() {
   if (S.tower) { S.hits = S.i % 5; S.t = S.i < 5 ? 1 : S.i < 15 ? 2 : 3; S.spec = MONSTERS[(S.i / 5 | 0) % MONSTERS.length]; }
   if (!S.daily && S.i >= S.N) return finish();
   let d, k = 0;
-  if (S.daily) { const x = S.list[S.i]; S.id = x.id; S.from = x.L; d = x.d; } else if (S.Q) { const x = S.Q[S.i]; S.id = x.id; S.from = x.L; d = x.d; } else do d = S.L ? { ...lgen(S.L), u: S.L[0] } : gen(S.id, me.g, S.t, unit(me)); while (S.seen.includes(d.q + (d.a ?? '')) && ++k < 30);
+  if (S.daily) { const x = S.list[S.i]; S.id = x.id; S.from = x.L; d = x.d; } else if (S.Q) { const x = S.Q[S.i]; S.id = x.id; S.from = x.L; d = x.d; } else do d = S.L ? { ...lgen(S.L), u: S.L[0] } : gen(S.id, me.g, S.t, unit(me)); while (S.seen.includes(d.q + (d.a ?? '') + (d.fig || '')) && ++k < 30);
   if (S.id === 'boss' && !S.Q && !S.L && !S.daily && !S.tower && S.i % 3 === 2) { const w = wrongOf(me).filter(w => !S.seen.includes(w.q + w.a)); if (w.length) d = pick(w); } // 错题会再次出现
-  S.seen.push(d.q + (d.a ?? '')); S.d = d; S.tries = 0; S.lock = false; S.t0 = Date.now(); const K = kid(me), j = S.daily ? S.i % SLOT : 0;
+  S.seen.push(d.q + (d.a ?? '') + (d.fig || '')); S.d = d; S.tries = 0; S.lock = false; S.t0 = Date.now(); const K = kid(me), j = S.daily ? S.i % SLOT : 0;
   const how = S.daily && S.list[S.i].back ? '这道题以前算错过，这次打败它！' : START[S.id][d.kind] || START[S.id], q = S.id === 'boss' ? askText(d) : S.id === 'scale' ? '挑砝码放到右边，让天平一样重' : d.q;
   show(`<div class="play" style="--sky:${BG[S.id]}"><div class="bar"><button class="rnd" data-a="${S.Q ? `stop:${S.sp.k}` : S.L ? 'learn' : S.daily ? 'daily' : S.tower ? 'towerOut' : 'map'}" aria-label="退出">${icon('back')}</button>${S.daily ? `<b>${K ? '' : `第 ${S.k + 1} 关　`}${j + 1} / ${S.n[S.k]}</b><span class="hearts">${hearts()}</span>${prize() ? '' : '<!--'}<b class="tierchip" aria-label="现在宝箱加时 ${tierMin(rate())} 分钟">${chest(false)}<span>${tierMin(rate())}</span></b>${prize() ? '' : '-->'}${S.combo >= 2 ? `<b class="hot">连对 ${S.combo}</b>` : ''}` : S.tower ? `<b>第 ${S.i + 1} 层</b><span class="hearts" aria-label="还有 ${S.hearts} 颗心">${[1, 2, 3].map(k => heart(k <= S.hearts)).join('')}</span>` : ''}${S.L ? `<button class="chip" style="padding:0 16px;background:#fff" data-a="lesson:${S.L[1]}">看讲解</button>` : ''}<div class="prog"><i style="width:${(S.daily ? j / S.n[S.k] : S.tower ? S.i % 5 / 5 : S.i / S.N) * 100}%"></i></div>${LGB()}<button class="rnd pen" data-a="draft" aria-label="草稿纸" aria-pressed="false">${icon('pen')}${kid(me) ? '' : '<span>草稿</span>'}</button><button class="rnd" data-a="again" aria-label="读题">${icon('say')}</button></div>
   ${S.id === 'boss' ? '' : `<div class="ask">${K && kidAsk(q, d) || fmt(q)}</div>`}<div id="mech"></div><div class="tip" aria-live="polite">${critter(me.av)}<p>${how}</p></div></div>`);
@@ -425,7 +425,7 @@ MECH.bubble = (el, d) => {
 };
 MECH.abacus = (el, d) => {
   const v = d.units.map(() => 0);
-  el.innerHTML = `<div class="aba" style="--n:${d.units.length}">${d.units.map((u, i) => `${u === .1 ? '<div class="dot">.</div>' : ''}<div class="col ${u >= 1e3 ? 'wan' : ''}"><button class="rod" aria-label="${COLS[u]}位加一"></button><b>0</b><span>${COLS[u]}${u < 1 ? '位' : ''}</span><button class="mn" aria-label="${COLS[u]}位减一">${icon('minus')}</button></div>`).join('')}</div><button class="big" id="chk">${lab('拨好了', 'ok')}</button>`;
+  el.innerHTML = `<div class="aba" style="--n:${d.units.length}">${d.units.map((u, i) => `${u === .1 ? '<div class="dot">.</div>' : ''}<div class="col ${u >= 1e3 ? 'wan' : ''}"><button class="rod" aria-label="${COLS[u]}位加一"></button><b>0</b><span>${me.g === 1 ? `<svg class="pvi" viewBox="0 0 44 26" aria-hidden="true">${u === 10 ? '<path d="M2 7H42V19H2Z" fill="#0a6fd8"/><path d="M6 7V19M10 7V19M14 7V19M18 7V19M22 7V19M26 7V19M30 7V19M34 7V19M38 7V19" stroke="#fff" stroke-width="1.4"/>' : '<path d="M15 6H29V20H15Z" fill="#ff5a3c"/>'}</svg>` : ''}${COLS[u]}${u < 1 ? '位' : ''}</span><button class="mn" aria-label="${COLS[u]}位减一">${icon('minus')}</button></div>`).join('')}</div><button class="big" id="chk">${lab('拨好了', 'ok')}</button>`;
   $$('.col', el).forEach((c, i) => {
     const set = k => { if (S.lock) return; if (k > 9) { tip('这一位最多 9 颗。满十要向前一位进一。', 'bad'); return sfx.no(); } if (k < 0) return; v[i] = k; $('.rod', c).innerHTML = `<i class="${d.units[i] < 1 ? 'pt' : ''}"></i>`.repeat(k); $('b', c).textContent = k; sfx.tap(); };
     $('.rod', c).addEventListener('click', () => set(v[i] + 1)); $('.mn', c).addEventListener('click', () => set(v[i] - 1));
@@ -483,8 +483,9 @@ function angle(el, d) {
   $('#chk').onclick = () => { if (S.lock) return; if (a === d.a) { $('#ball').setAttribute('opacity', 1); $('#ball').animate?.([{ transform: 'none' }, { transform: 'translateX(320px)' }], { duration: 600, fill: 'forwards' }); return win(); } miss(`你转的角${a > d.a ? '太大' : '太小'}了。`); if (S.lock) put(d.a); };
 }
 function pie(el, d) {
+  const ten = me.g === 1 && d.n === 10 && !/\d\/\d/.test(d.q); // 一年级用十格图，和讲解里的一样
   const on = Array(d.n).fill(false), pt = i => { const a = i / d.n * 2 * Math.PI; return `${150 * Math.sin(a)} ${-150 * Math.cos(a)}`; };
-  el.innerHTML = `<div class="stage"><svg viewBox="-170 -170 340 340"><circle r="164" fill="#b5651d"/>${on.map((_, i) => `<path class="sl" d="M0 0L${pt(i)}A150 150 0 0 1 ${pt(i + 1)}Z" fill="#fff1c9" stroke="#b5651d" stroke-width="4" style="cursor:pointer"/>`).join('')}</svg></div>${btns()}`;
+  el.innerHTML = ten ? `<div class="stage"><svg viewBox="0 0 530 218"><rect width="530" height="218" rx="18" fill="#b5651d"/>${on.map((_, i) => `<rect class="sl" x="${11 + i % 5 * 102}" y="${11 + (i / 5 | 0) * 99}" width="100" height="97" rx="10" fill="#fff1c9" style="cursor:pointer"/>`).join('')}</svg></div>${btns()}` : `<div class="stage"><svg viewBox="-170 -170 340 340"><circle r="164" fill="#b5651d"/>${on.map((_, i) => `<path class="sl" d="M0 0L${pt(i)}A150 150 0 0 1 ${pt(i + 1)}Z" fill="#fff1c9" stroke="#b5651d" stroke-width="4" style="cursor:pointer"/>`).join('')}</svg></div>${btns()}`;
   const ps = $$('.sl', el), set = (i, x) => { on[i] = x; ps[i].setAttribute('fill', x ? '#ff5a3c' : '#fff1c9'); };
   ps.forEach((p, i) => p.addEventListener('pointerdown', () => { if (!S.lock) { set(i, !on[i]); sfx.tap(); } }));
   $('#chk').onclick = () => { if (S.lock) return; const k = on.filter(Boolean).length; if (k === d.k) return win(); miss(`你涂了 ${k} 格。`); if (S.lock) on.forEach((_, i) => set(i, i < d.k)); };
@@ -506,7 +507,7 @@ MECH.boss = (el, d) => {
 };
 
 MECH.pick = (el, d) => {
-  el.innerHTML = `<div class="picks">${d.opts.map(o => `<button>${fmt(o)}</button>`).join('')}</div>`;
+  el.innerHTML = `${d.fig ? figSvg(d.fig) : ''}<div class="picks">${d.opts.map(o => `<button>${fmt(o)}</button>`).join('')}</div>`;
   const bs = $$('.picks button', el);
   bs.forEach((b, i) => b.addEventListener('click', () => { if (S.lock) return; if (i === d.a) { b.classList.add('r'); win(); } else { b.classList.add('w'); miss(''); if (S.lock) bs[d.a].classList.add('r'); } }));
 };
@@ -710,8 +711,10 @@ function dailySet(key, g, u, m) { // 用日期和选手当种子出题，同一�
   Math.random = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   try {
     const seen = new Set(), out = [], all = (LESSONS[g] || []).filter(L => L[0] <= u), cur = shuffle(all.filter(L => L[0] === u)), old = shuffle(all.filter(L => L[0] < u)); let turn = 0;
-    const sig = d => d.q + (d.a ?? d.n ?? '') + (d.items ? d.items.map(x => x.s) : '');
-    const add = (id, t, L) => { let d, k = 0; do { d = L ? { ...lgen(L), u: L[0] } : gen(id, g, t, u); } while (seen.has(sig(d)) && ++k < 40); seen.add(sig(d)); out.push({ id, d, L }); };
+    const sig = d => d.q + (d.a ?? d.n ?? '') + (d.fig || '') + (d.items ? d.items.map(x => x.s) : '');
+    const add = (id, t, L) => { let d, k = 0; do { d = L ? { ...lgen(L), u: L[0] } : gen(id, g, t, u); } while (seen.has(sig(d)) && ++k < 40); // 这一课的题都出过了：正在学的单元隔 20 道以上可以再练一次，别的就换一课学过的
+      if (L && k >= 40 && !(m && L[0] === m.u && out.length - out.map(x => sig(x.d)).lastIndexOf(sig(d)) > 20)) for (const o of shuffle((LESSONS[g] || []).filter(o => o !== L && o[0] <= u)).slice(0, 4)) { const e = { ...lgen(o), u: o[0] }; if (!seen.has(sig(e))) { d = e; id = o[3]; L = o; break; } }
+      seen.add(sig(d)); out.push({ id, d, L }); };
     const lesson = () => { const a = turn++ % 2 && old.length ? old : cur.length ? cur : old, L = a.shift(); if (!L) return add('boss', 2); a.push(L); add(L[3], 1, L); }; // 正在学的单元和学过的轮着来
     if (m) { // 学新单元的日子：新课学到哪里，就只考到哪里，其余是以前学过的
       const mine = (LESSONS[g] || []).filter(L => L[0] === m.u && m.t.includes(L[1])), bu = m.ch ? m.u : m.u - 1; let a = 0, b = 0;
