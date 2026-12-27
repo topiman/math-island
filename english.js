@@ -1,6 +1,7 @@
 // 英语：每三天一个单元。一年级听音、拼词、认词；四年级单词、短文阅读、语法。
 // 课程依据：新加坡美国学校 2025-26 小学指南（Units of Study）和美国 Common Core（RF.1.2、RF.1.3、RI/RL.4、L.4）。短文和题目都是自己写的。
 // 逻辑也在这个文件里，app.js 只负责接上。进度存在选手的 eg 里，和数学分开。
+const ENGLISH_ON = false; // 2026-12-27 先隐藏英语：首页入口和家长页的英语成绩都不显示。改成 true 就全部回来，以前的成绩还在
 const jamPic = '<svg viewBox="0 0 100 100"><path d="M22 34H78V84Q78 94 68 94H32Q22 94 22 84Z" fill="#e0344c"/><path d="M22 34H40V94H32Q22 94 22 84Z" fill="#ff6b7d"/><path d="M18 16H82V34H18Z" fill="#ffc61a"/><path d="M32 50H68V78H32Z" fill="#fff"/><circle cx="50" cy="65" r="9" fill="#e0344c"/><path d="M50 57l-6-5h12Z" fill="#2f9e3a"/></svg>';
 const bibPic = '<svg viewBox="0 0 100 100"><path d="M28 10C14 22 14 40 22 50 14 66 22 92 50 92S86 66 78 50C86 40 86 22 72 10 78 32 66 42 50 42S22 32 28 10Z" fill="#7fd0ff" stroke="#0a6fd8" stroke-width="5" stroke-linejoin="round"/><circle cx="50" cy="68" r="11" fill="#ffc61a"/></svg>';
 const EPIC = { cat: '🐱', bat: '🦇', hat: '🎩', map: '🗺️', bag: '👜', van: '🚐', man: '👨', rat: '🐀', jam: jamPic, pig: '🐷', pin: '📌', six: '6️⃣', kid: '🧒', bib: bibPic, lips: '👄', fish: '🐟', ship: '🚢', dish: '🍽️', chick: '🐥', bath: '🛁', apple: '🍎', sun: '☀️', dog: '🐶', bus: '🚌' };
@@ -254,9 +255,9 @@ function EnglishGame(X) {
   /* 家长页：每种能力一次答对的比例，用来调难度 */
   acts.engOpen = id => { const g = data(X.db.ps[id]); g.open = !g.open; touch(X.db.ps[id]); acts.parent(); };
   return {
-    card: p => units(p) ? `<button class="engo" data-a="eng:${esc(p.id)}" aria-label="${esc(p.name)}，学英语"><b lang="en">Aa</b>学英语<small>${(n => `第 ${data(p).u + 1} 单元${n < 0 ? '完成' : `第 ${n + 1} 天`}`)(units(p)[data(p).u].days.findIndex((_, d) => !rec(p, d)))}</small></button>` : '',
+    card: p => ENGLISH_ON && units(p) ? `<button class="engo" data-a="eng:${esc(p.id)}" aria-label="${esc(p.name)}，学英语"><b lang="en">Aa</b>学英语<small>${(n => `第 ${data(p).u + 1} 单元${n < 0 ? '完成' : `第 ${n + 1} 天`}`)(units(p)[data(p).u].days.findIndex((_, d) => !rec(p, d)))}</small></button>` : '',
     parent: p => {
-      if (!units(p)) return ''; const g = data(p), U = units(p)[g.u];
+      if (!ENGLISH_ON || !units(p)) return ''; const g = data(p), U = units(p)[g.u];
       return `<h3 style="margin-top:16px">英语第 ${g.u + 1} 单元（试玩）　${U.n}</h3>${U.days.map((D, d) => { const r = rec(p, d); return `<p>第 ${d + 1} 天　${D.n}：${r ? `最近一次答对 ${r.f} / ${r.n}，用了 ${Math.max(1, Math.round(r.s / 60))} 分钟，做过 ${r.t} 次` : '还没做'}</p>`; }).join('')}
       ${Object.keys(g.sk).length ? Object.entries(g.sk).map(([k, v]) => `<div class="sk"><span>${ESKILL[k]}</span><div><i style="width:${v[0] / v[1] * 100}%"></i></div><span>${v[0]} / ${v[1]}</span></div>`).join('') : ''}${g.w.length ? `<p style="margin-top:8px">最近没有一次答对的英语题：</p><div class="wr">${g.w.slice(0, 10).map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
       <button class="chip" style="margin:12px 0;padding:0 18px" data-a="engOpen:${esc(p.id)}">${g.open ? '改回一天开一天' : '先打开三天的英语'}</button>`;
