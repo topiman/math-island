@@ -111,13 +111,26 @@ function EnglishGame(X) {
   const units = p => ENGLISH[p.g], data = p => p.eg ||= { u: 0, days: {}, sk: {}, w: [] };
   const unit = () => units(X.me)[data(X.me).u], key = (p, d) => `${p.g}-${data(p).u}-${d}`, rec = (p, d) => data(p).days[key(p, d)];
   const canDo = (p, d) => !d || !!rec(p, d) || !!data(p).open || !!(rec(p, d - 1) && rec(p, d - 1).on !== today());
-  /* 朗读：中文提示用中文声音，英文用英文声音，slow 是放慢一遍 */
+  /* 朗读：zh 中文，en 英文，slow 放慢，ph 字母发的音（只有录音，系统声音会读成字母名）。整段都录过才放录音，不混用两种声音 */
+  const hasPh = x => !!X.vox?.has(X.voxId('sound:' + x)), idsOf = x => x.ph ? [X.voxId('sound:' + x.ph)] : x.en ? X.clipsE(x.en) : X.clips(x.zh);
+  async function playClips(list, cs, then) {
+    const id = ++tid, talk = X.talk, s0 = X.screen, pl = X.player(), ok = () => id === tid && talk === X.talk && s0 === X.screen; cs.flat().forEach(c => X.fetchClip(c).catch(() => { }));
+    for (let i = 0; i < list.length; i++) for (const c of cs[i]) {
+      let url; try { url = await X.fetchClip(c); } catch { if (ok()) speak(list.slice(i), then, 1); return; } // 断网时换自带的声音
+      if (!ok()) return; const { el, slow } = list[i];
+      try { pl.src = url; pl.playbackRate = slow ? .65 : 1; await pl.play(); } catch { return; }
+      if (!ok()) return; el?.classList.add('spk'); await new Promise(r => { pl.onended = pl.onpause = pl.onerror = r; }); el?.classList.remove('spk'); if (!ok()) return;
+    }
+    then?.();
+  }
   let tid = 0, keep = [];
-  function speak(list, then) {
-    hush(); const id = ++tid, y = window.speechSynthesis, s0 = X.screen; if (X.db.mute || !y) return;
+  function speak(list, then, tts) {
+    list = list.filter(x => x && (x.en || x.zh || x.ph && !tts && hasPh(x.ph))); if (!list.length) return; hush(); if (X.db.mute) return;
+    if (X.vox && !tts) { const cs = list.map(idsOf); if (cs.every(Boolean)) return playClips(list, cs, then); list = list.filter(x => !x.ph); }
+    const id = ++tid, y = window.speechSynthesis, s0 = X.screen; if (X.db.mute || !y) return;
     try {
       const vs = y.getVoices(), us = vs.filter(v => /^en[-_]US/i.test(v.lang)), en = us.find(v => /Samantha|Ava|Allison|Google US/.test(v.name)) || us[0], zh = vs.find(v => /^zh[-_]CN/i.test(v.lang));
-      list = list.filter(x => x && (x.en || x.zh)); keep = list.map((x, i) => {
+      keep = list.map((x, i) => {
         const u = new SpeechSynthesisUtterance(x.en || x.zh); u.lang = x.en ? 'en-US' : 'zh-CN'; const v = x.en ? en : zh; if (v) u.voice = v; u.rate = x.slow ? .45 : kid(X.me) ? .8 : .92;
         const ok = () => id === tid && s0 === X.screen;
         u.onstart = () => { if (ok()) { $$('.spk').forEach(e => e.classList.remove('spk')); x.el?.classList.add('spk'); } };
@@ -126,7 +139,7 @@ function EnglishGame(X) {
       const go = () => id === tid && s0 === X.screen && keep.forEach(u => y.speak(u)); setTimeout(go, 60); // Safari 刚取消时马上读会漏掉
     } catch { }
   }
-  const word = w => [{ en: w }, { en: w, slow: 1 }], clean = s => s.replace(/\*\*/g, '').replace(/_+/g, ' blank ');
+  const word = w => [{ en: w }, { en: w, slow: 1 }], clean = s => s.replace(/\*\*/g, '').replace(' = ', ' means: ').replace(/_+/g, ' blank ');
   const picOf = w => { // 'van>pig' 猪在车里，'rat/bag' 老鼠在包上，'cat+hat' 猫和帽子
     const m = w.match(/^(\w+)([>/+])(\w+)$/), one = x => EPIC[x].startsWith('<') ? EPIC[x] : `<i>${EPIC[x]}</i>`;
     return `<span class="ep ${m ? { '>': 'in', '/': 'on', '+': 'wi' }[m[2]] : ''}" aria-label="${w}">${m ? one(m[1]) + one(m[3]) : one(w)}</span>`;
@@ -202,7 +215,7 @@ function EnglishGame(X) {
   };
   const KIND = {
     blend: (el, [a, b, w, zh]) => {
-      const full = a + b, K = !zh; el.innerHTML = `<div class="blend" lang="en"><button class="bl a">${a}</button><button class="bl b">${b}</button></div><div class="bout">${K ? '' : `<p lang="en"><b>${a.length < 4 && b.length > 3 ? a + '-' : a}</b> + <b>${b === 'ful' || b === 'less' ? '-' + b : b}</b></p>`}</div>`; E.voice = []; E.x = {};
+      const full = a + b, K = !zh; el.innerHTML = `<div class="blend" lang="en"><button class="bl a">${a}</button><button class="bl b">${b}</button></div><div class="bout">${K ? '' : `<p lang="en"><b>${a.length < 4 && b.length > 3 ? a + '-' : a}</b> + <b>${b === 'ful' || b === 'less' ? '-' + b : b}</b></p>`}</div>`; E.voice = K ? [{ ph: a, el: $('.a', el) }, { ph: b, el: $('.b', el) }] : []; E.x = {};
       $$('.bl', el).forEach(t => t.onclick = () => { const box = $('.blend', el); if (box.classList.contains('join')) return speak(E.voice); box.classList.add('join'); sfx.pop(); E.voice = K ? [{ en: w, slow: 1 }, { en: w }] : [{ en: full }, { en: w }];
         $('.bout', el).innerHTML = K ? picOf(w) : `<p lang="en">${esc(w)}</p><p>${esc(zh)}</p>`; tip(K ? '拼好了！' : `${full}，拼好了！`, 'good', 1); speak(E.voice); });
       E.say = null; E.said = null;
@@ -213,7 +226,7 @@ function EnglishGame(X) {
     find: (el, [w, ...no]) => { E.voice = word(w); choose(el, shuffle([w, ...no]).map(x => [x, `<span lang="en">${x}</span>`]), w, word(w), [{ en: w }], 'words'); },
     gap: (el, [w, g, ...no]) => {
       const i = w.indexOf(g), rest = `${w.slice(0, i)}|${w.slice(i + g.length)}`.split('|'); E.voice = word(w); el.innerHTML = `<div class="gap">${picOf(w)}<div class="ew" lang="en">${rest[0]}<u class="blank"></u>${rest[1]}</div></div>`;
-      choose(el, (no.length > 1 ? shuffle([g, ...no]) : ['a', 'i']).map(x => [x, `<span lang="en">${x}</span>`]), g, word(w), [{ en: w, slow: 1 }, { en: w }], 'words');
+      choose(el, (no.length > 1 ? shuffle([g, ...no]) : ['a', 'i']).map(x => [x, `<span lang="en">${x}</span>`]), g, word(w), [{ ph: g }, { en: w, slow: 1 }, { en: w }], 'words');
       new MutationObserver((_, o) => { if (E.lock) { o.disconnect(); $('.blank', el)?.replaceWith(Object.assign(document.createElement('mark'), { textContent: g })); } }).observe($('.eopts', el), { subtree: true, attributes: true });
     },
     spell: (el, [ls, more]) => {
@@ -222,7 +235,7 @@ function EnglishGame(X) {
       const S = $$('.slot', el), T = $$('.tiles button', el), draw = () => { S.forEach((s, i) => { s.textContent = put[i] == null ? '' : tiles[put[i]]; }); T.forEach((t, i) => { t.disabled = put.includes(i); }); };
       S.forEach((s, i) => s.onclick = () => { if (!E.lock && put[i] != null) { put = put.slice(0, i); sfx.tap(); draw(); } });
       T.forEach((t, i) => t.onclick = () => {
-        if (E.lock || put.length >= ls.length) return; put.push(i); sfx.tap(); draw(); if (put.length < ls.length) return;
+        if (E.lock || put.length >= ls.length) return; put.push(i); sfx.tap(); draw(); if (put.length < ls.length) return speak([{ ph: tiles[i], el: t }]);
         if (put.every((n, j) => tiles[n] === ls[j])) { S.forEach(s => s.classList.add('r')); return right([{ en: w, slow: 1 }, { en: w }]); }
         const good = put.findIndex((n, j) => tiles[n] !== ls[j]); S.forEach((s, j) => j >= good && s.classList.add('no')); const at = E.x;
         wrong(() => { put = []; ls.forEach((l, j) => { S[j].textContent = l; S[j].classList.add('r'); }); }, word(w)); if (!E.lock) setTimeout(() => { if (E.x !== at || E.lock) return; S.forEach(s => s.classList.remove('no')); put = put.slice(0, good); draw(); }, 600); // 前面拼对的字母留着

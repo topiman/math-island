@@ -4,7 +4,7 @@ const GN = ['', '一年级', '二年级', '三年级', '四年级', '五年级',
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 // 英语在 english.js 里，这里只把要用的东西交给它（用到时才取，所以可以写在最前面）
-const acts = {}, ENG = EnglishGame({ $, $$, acts, get me() { return me; }, set me(p) { me = p; }, get db() { return db; }, get screen() { return screen; }, today, island: id => island(id), show: (...a) => show(...a), later: (...a) => later(...a), hush: () => hush(), hand: (...a) => hand(...a), confetti: () => confetti(), touch: p => touch(p), kid: p => kid(p), lab: (...a) => lab(...a), purse: p => purse(p), sfx: { ok: () => sfx.ok(), no: () => sfx.no(), win: () => sfx.win(), pop: () => sfx.pop(), tap: () => sfx.tap() } });
+const acts = {}, ENG = EnglishGame({ $, $$, acts, get me() { return me; }, set me(p) { me = p; }, get db() { return db; }, get screen() { return screen; }, get talk() { return talkId; }, get vox() { return VX; }, player: () => player, fetchClip: id => fetchClip(id), voxId: t => voxId(t), clips: t => clips(t), clipsE: t => clipsE(t), today, island: id => island(id), show: (...a) => show(...a), later: (...a) => later(...a), hush: () => hush(), hand: (...a) => hand(...a), confetti: () => confetti(), touch: p => touch(p), kid: p => kid(p), lab: (...a) => lab(...a), purse: p => purse(p), sfx: { ok: () => sfx.ok(), no: () => sfx.no(), win: () => sfx.win(), pop: () => sfx.pop(), tap: () => sfx.tap() } });
 
 /* ---------- 存档：本机保存；登录 Claude 时再同步到账号 ---------- */
 const QUEST = '每日寻宝'; // 每日闯关的名字，要改就改这里
