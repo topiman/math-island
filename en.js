@@ -284,7 +284,7 @@ const EN_D = {"接着往后数，就是加":"Adding is counting on",
 "6 条加 1 条是 7 条，这一行是对的。":"6 sticks plus 1 stick is 7 sticks. This line is right.",
 "多 10、少 10，你一下就能算出来了！":"Ten more, ten less. Now you can do it in a flash!",
 "多 10，就是多 1 条":"10 more is 1 more stick",
-"少 10，就是少 1 条":"10 less is 1 less stick",
+"少 10，就是少 1 条":"10 less is 1 fewer stick",
 "单个的不变":"The ones stay the same",
 "35 再加 1 条，是 45。":"35 and 1 more stick is 45.",
 "两位数加一位数":"Add a one-digit number to a two-digit number",
@@ -1143,7 +1143,7 @@ const EN_P = [["从 # 开始，接着往后数 # 个。","Start at $1 and count 
 ["涂出 #","Color $1"],
 ["涂出 # 格","Color $1 parts"],
 ["涂出 @ 的得数","Color the answer to $1"],
-["涂出 @ 格","Color $1 parts"],
+["涂出 @ 格","Color the answer to $1"],
 ["平均分成 # 份，每份是 # 格。","Split into $1 equal parts. Each part is $2 pieces."],
 ["平均分成 # 份，涂 # 份。","Split into $1 equal parts and color $2."],
 ["# = #，一共 # 格，每 # 格是 #。","$1 = $2. There are $3 pieces. Every $4 pieces is $5."],
@@ -1190,7 +1190,7 @@ const EN_P = [["从 # 开始，接着往后数 # 个。","Start at $1 and count 
 ["都换成分母是 # 的分数：# 和 #。","Change both to have the denominator $1: $2 and $3."],
 ["# 个 #，分子是 # × #，分母不变。","$1 groups of $2. The numerator is $3 × $4, and the denominator stays the same."],
 ["# 个 #，分子是 # × #。","$1 groups of $2. The numerator is $3 × $4."],
-["# 个 #，涂 # × # 格。","$1 groups of $2. Color $3 × $4 parts."],
+["# 个 #，涂 # × # 格。","$1 groups of $2. Color the answer to $3 × $4."],
 ["# 个 #，就是 # × #。","$1 groups of $2 is $3 × $4."],
 ["1 就是 #，# 就是 #，再加 # 份。","1 is $1 and $2 is $3. Add $4 more parts."],
 ["1 就是 #，所以 # 就是 #。","1 is $1, so $2 is $3."],
@@ -1358,7 +1358,7 @@ for (const [z, , ] of TERMS) if (enOf(z, 4)) EN_D[z] ??= enOf(z, 4)[0].toUpperCa
 const ZH = /[\u4e00-\u9fff]/;
 const EN_R = EN_P.map(([a, b]) => { let k = 0; return [new RegExp('^' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[#&@]/g, c => { k++; return c === '#' ? '([\\d?][\\d.,:/%°]*)' : c === '&' ? '([\\d、]+)' : '(.+?)'; }) + '$'), b, a[0] === '@' && a.length < 4]; });
 const ONE = { pieces: 'piece', degrees: 'degree', squares: 'square', factors: 'factor', seconds: 'second', grams: 'gram', centimeters: 'centimeter', tens: 'ten', ones: 'one', hundreds: 'hundred', thousands: 'thousand', sticks: 'stick', parts: 'part', more: 'more', groups: 'group', minutes: 'minute', hours: 'hour', meters: 'meter', kilometers: 'kilometer', kilograms: 'kilogram', spaces: 'space', candies: 'candy', balls: 'ball', flowers: 'flower', problems: 'problem', units: 'unit', pairs: 'pair', beads: 'bead', days: 'day', coins: 'coin' };
-const one = s => s.replace(/(^|[^\d.,\/:])1 ([a-z]+)\b/g, (m, a, w, i) => ONE[w] && !/[+−×÷]\s?$/.test(s.slice(0, i + a.length)) ? `${a}1 ${ONE[w]}` : m).replace(/(^|\D)1 more (part|space|unit)s/g, '$11 more $2');
+const one = s => s.replace(/(^|[^\d.,\/:])1 ([a-z]+)\b/g, (m, a, w, i) => ONE[w] && !/[+−×÷]\s?$/.test(s.slice(0, i + a.length)) ? `${a}1 ${ONE[w]}` : m).replace(/(^|\D)1 more (part|space|unit)s/g, '$11 more $2').replace(/(^|[^\d.,\/:])1 (small|equal) (part|space|group|piece)s\b/g, '$11 $2 $3');
 const trC = new Map(), trMiss = new Set();
 function tr1(s) {
   if (!ZH.test(s)) return s; if (s in EN_D) return EN_D[s];
