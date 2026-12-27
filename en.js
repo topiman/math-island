@@ -1397,7 +1397,7 @@ for (const [z, , ] of TERMS) if (enOf(z, 4)) EN_D[z] ??= enOf(z, 4)[0].toUpperCa
 const ZH = /[\u4e00-\u9fff]/;
 const EN_R = EN_P.map(([a, b]) => { let k = 0; return [new RegExp('^' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[#&@]/g, c => { k++; return c === '#' ? '([\\d?][\\d.,:/%°]*)' : c === '&' ? '([\\d、]+)' : '(.+?)'; }) + '$'), b, a[0] === '@' && a.length < 4]; });
 const ONE = { pieces: 'piece', degrees: 'degree', squares: 'square', factors: 'factor', seconds: 'second', grams: 'gram', centimeters: 'centimeter', tens: 'ten', ones: 'one', hundreds: 'hundred', thousands: 'thousand', sticks: 'stick', parts: 'part', more: 'more', groups: 'group', minutes: 'minute', hours: 'hour', meters: 'meter', kilometers: 'kilometer', kilograms: 'kilogram', spaces: 'space', candies: 'candy', balls: 'ball', flowers: 'flower', problems: 'problem', units: 'unit', pairs: 'pair', beads: 'bead', days: 'day', coins: 'coin' };
-const one = s => s.replace(/(^|[^\d.,\/:])1 ([a-z]+)\b/g, (m, a, w, i) => ONE[w] && !/[+−×÷]\s?$/.test(s.slice(0, i + a.length)) ? `${a}1 ${ONE[w]}` : m).replace(/(^|\D)1 more (part|space|unit)s/g, '$11 more $2').replace(/(^|[^\d.,\/:])1 (small|equal) (part|space|group|piece)s\b/g, '$11 $2 $3');
+const one = s => s.replace(/(^|[^\d.,\/:])1 ([a-z]+)\b/g, (m, a, w, i) => ONE[w] && !/[+−×÷]\s?$/.test(s.slice(0, i + a.length)) ? `${a}1 ${ONE[w]}` : m).replace(/(^|\D)1 (more|fewer) (part|space|unit|ten)s/g, "$11 $2 $3").replace(/(^|[^\d.,\/:])1 (small|equal) (part|space|group|piece)s\b/g, '$11 $2 $3');
 const trC = new Map(), trMiss = new Set();
 function tr1(s) {
   if (!ZH.test(s)) return s; if (s in EN_D) return EN_D[s];
