@@ -688,7 +688,7 @@ const ACT = {
   // 用 n 块方砖拼长方形：试每一种行数，把能拼的都找出来
   tile(el, { n, rows, end }, talk, done) {
     const got = new Set(), all = rows.filter(x => n % x === 0); let r = 0; const draw = () => { el.innerHTML = `<div class="scene tl">${r && n % r === 0 ? vis.tiles(r, n / r) : r ? vis.tiles(r, Math.floor(n / r)) : vis.tiles(1, n)}</div><div class="kinds">${[...got].map(x => `<span class="${x === r ? 'now' : ''}">${x} × ${n / x} = ${n}</span>`).join('')}</div><div class="row mid mk">${rows.map(x => `<button class="big ${got.has(x) ? 'wht' : 'sun'}" ${got.size === all.length ? 'disabled' : ''}>${x} 行</button>`).join('')}</div>`; ears([]);
-      $$('.mk button', el).forEach((b, i) => b.onclick = () => { r = rows[i]; const fit = n % r === 0; if (fit) got.add(r); draw(); if (got.size === all.length) { sfx.ok(); done(end); } else { fit ? sfx.tap() : sfx.no(); talk(fit ? `${r} 行，每行 ${n / r} 块，正好拼完。` : `${r} 行拼不成，会多出来几块。`); } }); };
+      $$('.mk button', el).forEach((b, i) => b.onclick = () => { r = rows[i]; const fit = n % r === 0; if (fit) got.add(r); draw(); if (got.size === all.length) { sfx.ok(); done(end); } else { fit ? sfx.tap() : sfx.no(); talk(fit ? `${r} 行，每行 ${n / r} 块，正好拼完。` : `拼不成 ${r} 行，会多出来几块。`); } }); };
     draw();
   },
   // 一部分一部分地拿走：从 n 里拿走几个 d，拿到不够为止

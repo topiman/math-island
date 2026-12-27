@@ -2785,7 +2785,7 @@ const EN_P = [["从 # 开始，接着往后数 # 个。","Start at $1 and count 
 ["还剩 #。","$1 left."],
 ["拿 # 个 #","Take $1 × $2"],
 ["# 行","$1 rows"],
-["# 行拼不成，会多出来几块。","$1 rows do not work. Some tiles are left over."],
+["拼不成 # 行，会多出来几块。","$1 rows do not work. Some tiles are left over."],
 ["# 行，每行 # 块，正好拼完。","$1 rows with $2 in each row. It works!"]];
 for (const g in UNIT_EN) UNIT_EN[g].forEach((e, i) => { EN_D[UNITS[g][i]] = e; });
 for (const [z, , ] of TERMS) if (enOf(z, 4)) EN_D[z] ??= enOf(z, 4)[0].toUpperCase() + enOf(z, 4).slice(1);
