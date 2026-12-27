@@ -23,9 +23,9 @@ input,textarea{font:inherit;-webkit-user-select:text;user-select:text}
 .home header{text-align:center;padding:clamp(18px,4vh,46px) 16px 0}.home header p{font-size:20px;margin-top:8px}
 .crew{display:flex;justify-content:center;align-items:flex-end;margin:auto auto -22px;padding-top:12px;width:min(620px,92vw)}.crew .critter{width:25%;animation:bob 2.6s ease-in-out infinite}.crew .critter:nth-child(2n){animation-delay:-1.1s;width:29%}
 @keyframes bob{50%{transform:translateY(-10px)}}
-.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,290px));justify-content:center;gap:18px;padding:18px}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,320px));justify-content:center;gap:18px;padding:18px}
 .card{background:#fff;border-radius:28px;box-shadow:0 8px 0 #06316f;position:relative;display:grid;grid-template-columns:92px 1fr;align-items:center;gap:10px;padding:14px 16px;text-align:left}.card>.critter{width:92px;height:auto}
-.card b{font-size:25px;display:block;overflow-wrap:anywhere;padding-right:34px}.card>.go{position:absolute;inset:0;border-radius:28px}.card .edit{position:absolute;right:8px;top:8px;width:44px;height:44px;display:grid;place-items:center;color:#4c6a99}
+.card b{font-size:25px;display:block;overflow-wrap:anywhere;padding-right:34px}.card .now{grid-column:1/-1;background:#fff3c9;border-radius:16px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.card .now b{font-size:20px;padding:0;margin-right:auto}.card .now>span:not(.steps){flex-basis:100%}.card .now small{flex-basis:100%;font-size:15px;color:#4c5a76}.steps{display:inline-flex;gap:5px}.steps i{font-style:normal;font-weight:700;font-size:15px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid #0c2350}.steps i.past{background:#7fd694}.steps i.on{background:#ffc61a}.card>.go{position:absolute;inset:0;border-radius:28px}.card .edit{position:absolute;right:8px;top:8px;width:44px;height:44px;display:grid;place-items:center;color:#4c6a99}
 .foot{padding:4px 18px 24px}.foot .big{min-width:180px}
 
 /* 地图 */

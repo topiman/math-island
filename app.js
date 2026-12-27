@@ -58,7 +58,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
     }, () => { clearTimeout(slow); setSync(cloud ? 'err' : 'off'); });
   } catch { clearTimeout(slow); setSync('off'); }
 })();
-const unit = p => p.g === 6 ? 9 : p.u || DEFU[p.g], unitTxt = p => p.g === 6 ? '' : `第 ${unit(p)} 单元`;
+const unit = p => p.g === 6 ? 9 : p.u || DEFU[p.g], unitTxt = p => p.g === 6 ? '' : `已学完第 ${unit(p)} 单元`;
 // 正在学的新单元：u 单元，s 已经完成几天，t 学过的课。只有做完当天的寻宝才往前走；家长改了单元就重新开始
 const cyc = p => { const u = unit(p) + 1; return !(LESSONS[p.g] || []).some(L => L[0] === u) ? null : p.cy?.g === p.g && p.cy.u === u ? p.cy : { g: p.g, u, s: 0, t: [] }; };
 // 今天怎么安排：P 是五关里哪几关先上新课，ch 是单元挑战
@@ -66,6 +66,13 @@ function dayPlan(p) {
   const c = cyc(p); if (!c) return null;
   const left = LESSONS[p.g].filter(L => L[0] === c.u && !c.t.includes(L[1])).map(L => L[1]), [a, b, d] = left.slice(0, Math.min(3, Math.max(1, Math.floor(left.length / Math.max(1, CYCLE - 1 - c.s))))), N = null;
   return { u: c.u, d: c.s + 1, ch: c.s >= CYCLE - 1 && !left.length ? 1 : 0, t: [...c.t], P: d ? [a, b, N, d, N] : b ? [a, N, b, N, N] : [a || N, N, N, N, N] };
+}
+// 首页卡片：正在学第几单元、第几天。今天做完了就说明天做什么
+function nowOn(p) {
+  const m = dayPlan(p); if (!m) return { t: '每天混合复习', n: '', bar: '' };
+  const done = p.dp[today()] != null, up = p.dq?.[today()]?.m?.up, d = Math.min(m.d, CYCLE), w = m.ch ? '单元挑战' : m.d === 1 ? '开始学' : m.P.some(Boolean) ? '接着学' : '多练一练';
+  return { t: `正在学第 ${m.u} 单元`, n: up ? `第 ${m.u - 1} 单元学会了！明天${w}` : done ? `今天完成了，明天${w}` : `第 ${d} 天，${w}`,
+    bar: `<span class="steps" aria-hidden="true">${range(1, CYCLE).map(i => `<i class="${i < d ? 'past' : i === d && !done ? 'on' : ''}">${i === CYCLE ? star(1, 20) : i}</i>`).join('')}</span>` };
 }
 const known = p => L => L[0] <= unit(p) || !!cyc(p)?.t.includes(L[1]); // 已经可以学的课
 const wrongOf = p => p.wrong.filter(w => w.g === p.g && w.v === 2 && (w.u || 0) <= unit(p) + (cyc(p)?.t.length ? 1 : 0)); // v2：按 SAS 教材单元出的题
@@ -218,7 +225,7 @@ acts.home = () => {
   hush();
   const ps = alive();
   show(`<div class="home"><div class="sky"><header><h1>数学岛挑战赛</h1><p>今天谁来闯关？</p></header><div class="crew">${[5, 0, 4, 2].map(i => critter(i)).join('')}</div></div>
-  <div class="who">${ps.map(p => `<div class="card">${critter(p.av)}<div><b>${esc(p.name)}</b>${GN[p.g]}　${unitTxt(p)}<div>${coin} ${purse(p)}</div></div><button class="go" data-a="map:${esc(p.id)}" aria-label="${esc(p.name)}，开始"></button><button class="edit" data-a="edit:${esc(p.id)}" aria-label="修改名字和年级">${icon('pen')}</button></div>`).join('')}</div>
+  <div class="who">${ps.map(p => { const w = nowOn(p); return `<div class="card">${critter(p.av)}<div><b>${esc(p.name)}</b>${GN[p.g]}　${coin} ${purse(p)}</div><div class="now"><b>${w.t}</b>${w.bar}<span>${w.n}</span>${unitTxt(p) ? `<small>${unitTxt(p)}</small>` : ''}</div><button class="go" data-a="map:${esc(p.id)}" aria-label="${esc(p.name)}，${w.t}${w.n && '，' + w.n}，开始"></button><button class="edit" data-a="edit:${esc(p.id)}" aria-label="修改名字和年级">${icon('pen')}</button></div>`; }).join('')}</div>
   ${saveNote()}<div class="row mid foot">${OLD ? '<button class="big" data-a="duel">双人拔河</button>' : ''}${ps.length < 4 ? '<button class="big wht" data-a="add">加一位选手</button>' : ''}<button class="big wht" data-a="parent">家长看这里</button></div></div>`, acts.home);
 };
 acts.keep = () => modal(framed
