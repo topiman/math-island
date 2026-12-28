@@ -32,7 +32,12 @@ function merge(a, b) { // 两份存档合并：进度取多的，名字年级取
   return r;
 }
 const canon = x => Array.isArray(x) ? '[' + x.map(canon) + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().map(k => k + ':' + canon(x[k])) + '}' : JSON.stringify(x);
-const load = o => { for (const p of Object.values(o?.ps || {})) if (good(p)) db.ps[p.id] = merge(db.ps[p.id], p); if (o && 'mute' in o) db.mute = !!o.mute; };
+const load = o => { for (const p of Object.values(o?.ps || {})) if (good(p)) db.ps[p.id] = merge(db.ps[p.id], p); if (o && 'mute' in o) db.mute = !!o.mute; tidy(); };
+// 有没有玩过：做过题、开过宝箱、学过课都算
+const full = o => o && typeof o === 'object' ? Object.values(o).some(full) : !!o;
+const played = p => ['earn', 'own', 'st', 'sk', 'race', 'day', 'hist', 'dp', 'tw', 'tr', 'gh', 'mn', 'wrong', 'days', 'dq', 'wk', 'cy', 'pr', 'lx', 'eg'].some(k => k === 'cy' ? p.cy?.s || p.cy?.t?.length : full(p[k])) || !!(p.dl && (p.dl.a || p.dl.i));
+// 以前点一下“加一位选手”就会多出一个“新选手”，孩子容易误点。从来没玩过的收起来，玩过的一个都不动
+function tidy() { for (const p of Object.values(db.ps)) if (!p.del && !p.mk && p.name === '新选手' && !/^p[12]$/.test(p.id) && !played(p)) { p.del = true; p.t = Date.now(); } }
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch { }
 try { load(window.claude?.hot?.data); window.claude?.hot?.snapshot(() => db); } catch { }
 // sync：wait 正在连接，on 已存到账号，off 没登录（只在本机），err 存账号失败
@@ -56,6 +61,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
     const col = base.collection('data/users/' + id);
     col.onSnapshot(s => {
       s.docs.forEach(d => { const p = d.data(); if (good(p)) { remote[p.id] = canon(p); db.ps[p.id] = merge(db.ps[p.id], p); } });
+      tidy();
       if (me) me = db.ps[me.id]; // 合并后换成新的一份，后面的得分才记得进去
       if (!s.metadata?.fromCache) { cloud = col; clearTimeout(slow); }
       store(); if (redraw) redraw();
@@ -229,14 +235,15 @@ acts.home = () => {
   const ps = alive();
   show(`<div class="home"><div class="sky"><header><h1>数学岛挑战赛</h1><p>今天谁来闯关？</p></header><div class="crew">${[5, 0, 4, 2].map(i => critter(i)).join('')}</div></div>
   <div class="who">${ps.map(p => { const w = nowOn(p); return `<div class="card">${critter(p.av)}<div><b>${esc(p.name)}</b>${GN[p.g]}　${coin} ${purse(p)}</div><div class="now"><b>${w.t}</b>${w.bar}<span>${w.n}</span>${unitTxt(p) ? `<small>${unitTxt(p)}</small>` : ''}</div><button class="go" data-a="map:${esc(p.id)}" aria-label="${esc(p.name)}，${w.t}${w.n && '，' + w.n}，开始"></button><button class="edit" data-a="edit:${esc(p.id)}" aria-label="修改名字和年级">${icon('pen')}</button>${ENG.card(p)}</div>`; }).join('')}</div>
-  ${saveNote()}<div class="row mid foot">${OLD ? '<button class="big" data-a="duel">双人拔河</button>' : ''}${ps.length < 4 ? '<button class="big wht" data-a="add">加一位选手</button>' : ''}<button class="big wht" data-a="parent">家长看这里</button></div></div>`, acts.home);
+  ${saveNote()}<div class="row mid foot">${OLD ? '<button class="big" data-a="duel">双人拔河</button>' : ''}<button class="big wht" data-a="parent">家长看这里</button></div></div>`, acts.home);
 };
 acts.keep = () => modal(framed
   ? `<h2>换到新网址</h2><p style="text-align:left">请在 Safari 打开这个网址，成绩会存在 iPad 里，不用登录：</p><p><b>topiman.github.io/math-island</b></p><p style="text-align:left">这里已经有成绩的话，先复制存档码，再到新网址的“家长看这里”粘贴。</p><div class="row mid"><button class="big" data-a="parent">去复制</button><button class="big wht" data-a="home">知道了</button></div>`
   : `<h2>放到主屏幕</h2><p style="text-align:left">1. 点 Safari 的分享按钮（方框加向上箭头）。<br>2. 选“添加到主屏幕”。<br>3. 以后都从主屏幕的图标打开。</p><p style="text-align:left">图标里的成绩和 Safari 里的是分开的，所以请先放好再开始玩。已经有成绩的话，用“家长看这里”的存档码搬过去。</p><button class="big" data-a="home">知道了</button>`);
+let NEW = null; // 正在加的选手，点了保存才算数
 acts.edit = id => {
-  const p = db.ps[id];
-  modal(`<h2>选手资料</h2><input id="pname" maxlength="8" value="${esc(p.name)}" aria-label="名字"><div class="grades">${[1, 2, 3, 4, 5, 6].map(g => `<button class="chip ${g === p.g ? 'on' : ''}" data-a="grade:${g}">${GN[g]}</button>`).join('')}</div><div class="unit"></div><div class="grades two"><button class="chip" data-a="sw:rd">还不认字</button><button class="chip" data-a="sw:rv">自动读题</button></div><p class="swt"></p><div class="row mid"><button class="big" data-a="saveP:${esc(id)}">保存</button>${alive().length > 1 ? `<button class="big wht" data-a="delP:${esc(id)}">移除选手</button>` : ''}</div>`);
+  const p = db.ps[id] || NEW;
+  modal(`<h2>选手资料</h2><input id="pname" maxlength="8" value="${esc(p.name)}" aria-label="名字"><div class="grades">${[1, 2, 3, 4, 5, 6].map(g => `<button class="chip ${g === p.g ? 'on' : ''}" data-a="grade:${g}">${GN[g]}</button>`).join('')}</div><div class="unit"></div><div class="grades two"><button class="chip" data-a="sw:rd">还不认字</button><button class="chip" data-a="sw:rv">自动读题</button></div><p class="swt"></p><div class="row mid"><button class="big" data-a="saveP:${esc(id)}">保存</button>${db.ps[id] && alive().length > 1 ? `<button class="big wht" data-a="delP:${esc(id)}">移除选手</button>` : ''}</div>`);
   ED = { g: p.g, u: unit(p), rd: kid(p), rv: !p.nv }; drawUnit(); drawSw();
 };
 let ED = null; // 正在编辑的年级和单元
@@ -247,9 +254,10 @@ acts.unit = k => { ED.u += +k; drawUnit(); };
 acts.grade = (g, b) => { $$('.grades .chip', b.parentNode).forEach(x => x.classList.toggle('on', x === b)); ED = { ...ED, g: +g, u: DEFU[g], rd: +g === 1 }; drawUnit(); drawSw(); };
 function drawSw() { for (const k of ['rd', 'rv']) { const b = $(`[data-a="sw:${k}"]`); b.classList.toggle('on', ED[k]); b.setAttribute('aria-pressed', ED[k]); } $('.swt').textContent = ED.rd ? '看图、听声音来玩，字很少。' : ED.rv ? '每道题和讲解都会自动读出来。' : '点喇叭才会读。'; }
 acts.sw = k => { ED[k] = !ED[k];  if (k === 'rd' && ED.rd) ED.rv = true; drawSw(); };
-acts.saveP = id => { const p = db.ps[id]; p.name = $('#pname').value.trim() || p.name; p.g = ED.g; p.u = ED.u; p.rd = ED.rd; p.nv = !ED.rv; touch(p); acts.home(); };
+acts.saveP = id => { const p = db.ps[id] ||= { ...NEW, mk: 1 }; p.name = $('#pname').value.trim() || p.name; p.g = ED.g; p.u = ED.u; p.rd = ED.rd; p.nv = !ED.rv; touch(p); acts.home(); };
 acts.delP = (id, b) => { if (b.dataset.sure) { db.ps[id].del = true; touch(db.ps[id]); acts.home(); } else { b.dataset.sure = 1; b.textContent = '再点一次确认移除'; } };
-acts.add = () => { const id = 'p' + Date.now().toString(36); db.ps[id] = fresh(id, '新选手', 1, 2); touch(db.ps[id]); acts.home(); acts.edit(id); };
+acts.add = () => { if (alive().length >= 4) return; const id = 'p' + Date.now().toString(36); NEW = fresh(id, '新选手', 1, 2); acts.edit(id); };
+acts.undel = id => { if (alive().length >= 4) return; db.ps[id].del = false; db.ps[id].mk = 1; touch(db.ps[id]); acts.parent(); };
 
 /* ---------- 地图 ---------- */
 const stOf = (id, t) => me.st[`${me.g}-${id}-${t}`] || 0;
@@ -1129,7 +1137,8 @@ function weakBox(p) {
 acts.parent = () => {
   show(`<div class="sheet zho"><div class="bar"><button class="rnd" data-a="home" aria-label="返回">${icon('back')}</button><h2>家长看这里</h2><div class="grow"></div><button class="big wht" style="min-height:52px;font-size:18px" data-a="mute">${db.mute ? '打开声音' : '关闭声音'}</button></div><div class="wrap">
   ${alive().map(p => { const w = wrongOf(p).slice(0, 10); return `<div class="box"><h2>${esc(p.name)}　${GN[p.g]}　${unitTxt(p)}</h2><p style="margin:6px 0 10px">玩过 ${Object.keys(p.days).length} 天。${(c => c ? `正在学第 ${c.u} 单元“${UNITS[p.g][c.u - 1]}”，完成了 ${c.s} 次。` : '')(cyc(p))}</p><button class="big" style="margin-bottom:14px" data-a="cal:${esc(p.id)}">看日历：每天的成绩</button><h3>宝箱开出的 iPad 加时</h3><div class="wr" style="margin-bottom:14px">${mnRecent(p) || '<span>还没有打开过宝箱</span>'}</div>${weakBox(p)}<h3>各种题一次答对的比例</h3>${STAGES.filter(s => OLD || s.id !== 'bubble').map(s => { const v = p.sk[`${p.g}-${s.id}`]; return `<div class="sk"><span>${skillName(s.id, p.g, unit(p))}</span><div><i style="width:${v ? v[0] / v[1] * 100 : 0}%"></i></div><span>${v ? `${v[0]} / ${v[1]}` : '还没练'}</span></div>`; }).join('')}${recent(p) ? `<h3 style="margin-top:12px">最近的挑战赛成绩</h3><div class="wr">${recent(p)}</div>` : ''}${LESSONS[p.g] ? `<p style="margin-top:10px">“学一学”学过 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]]).length} 课，满星 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]] === 3).length} 课，本单元为止共 ${LESSONS[p.g].filter(L => L[0] <= unit(p)).length} 课。</p>` : ''}${w.length ? `<h3 style="margin-top:12px">最近算错的题</h3><div class="wr">${w.map(x => `<span>${fmt(solved(x))}</span>`).join('')}</div>` : ''}${ENG.parent(p)}</div>`; }).join('')}
-  ${Object.values(db.ps).filter(p => p.del && Object.keys(p.mn || {}).length).map(p => `<div class="box"><h2>${esc(p.name)}（已移除）</h2><h3>宝箱开出的 iPad 加时</h3><div class="wr">${mnRecent(p)}</div></div>`).join('')}
+  ${Object.values(db.ps).filter(p => p.del && played(p)).map(p => `<div class="box"><h2>${esc(p.name)}　${GN[p.g]}（已移除）</h2><p style="margin:6px 0 10px">成绩还留着，玩过 ${Object.keys(p.days).length} 天。</p>${mnRecent(p) ? `<h3>宝箱开出的 iPad 加时</h3><div class="wr">${mnRecent(p)}</div>` : ''}${alive().length < 4 ? `<button class="big wht" style="margin-top:12px" data-a="undel:${esc(p.id)}">恢复这位选手</button>` : ''}</div>`).join('')}
+  ${alive().length < 4 ? '<div class="box"><h2>再加一个孩子</h2><p style="margin:6px 0 10px">最多 4 位选手。填好名字和年级，点保存才会加上。</p><button class="big wht" data-a="add">加一位选手</button></div>' : ''}
   <div class="box"><h2>题目按什么来出</h2><p style="margin-top:6px">一到五年级按新加坡美国学校使用的 Illustrative Mathematics 教材单元出题，只出现学过的单元和正在学的新单元。</p><h3 style="margin-top:14px">每 ${CYCLE} 次寻宝学一个新单元</h3><p>第 1 次学新课，中间接着学和练，第 ${CYCLE} 次是单元挑战。挑战一次答对 ${PASS * 100}% 就升级，接着学下一个单元；没到就再练一次，再挑战。按做完的次数算，一天可以做很多次，漏一天也不要紧。单元学完了就混合复习，年级不会自己变。想跳过或者重学，回首页点选手旁边的铅笔改单元。</p><h3 style="margin-top:14px">中文、双语、英文</h3><p>做题和讲解的右上角有“中、双语、EN”三个按钮，随时可以换，换了还是同一道题，朗读也跟着换。双语是中文讲解，数学名词旁边写着学校课本里的英文，点一下能听发音。EN 是全英文，看不懂就点“中”看一眼。全英文先做了一年级和四年级。</p><h3 style="margin-top:14px">建议这样用</h3><p>一次寻宝有 5 关，大约 ${GOAL / 60} 分钟。做完一次，还想学可以马上再来一次，次数不限；每天做一次也够了。题数会按孩子做题的快慢自动调整，中途退出可以接着玩。闯过的关可以点开，重学新课、换一套题重闯，或者只重做一道题。重闯这一关比原来好，当天那一次的宝箱会跟着变；只重做一道题不改宝箱。每天都有几道应用题。最近错得多的题型，下一次寻宝会自动多放几道，连着 3 次一次答对就恢复正常。有答错的，也可以去“学一学”看对应的讲解，再做 5 道练习。请孩子把做法讲给您听，比多做几道题更有用。</p><h3 style="margin-top:14px">宝箱的 iPad 加时</h3><p>每做完一次寻宝就开一个宝箱，按这一次的一次答对比例分档：${[...TIERS].reverse().map(([r, m]) => r ? `${r * 100}% 以上 ${m} 分钟` : `其余 ${m} 分钟`).join('，')}。一天做几次就累加几次，不封顶。重新闯关只会让原来的宝箱升档，不会另外加时。游戏管不到 iPad 的屏幕使用时间，要由您来加。上面能查到每天一共开出的分钟数，日期按 iPad 上的日期算。</p></div>
   <div class="box"><h2>存档码</h2><p style="margin:6px 0 10px">${sync === 'on' ? '进度已自动保存到账号。' : framed ? '进度只在这个浏览器里，关掉后可能会丢，请复制下面的存档码。' : '进度保存在这台设备上。'}复制存档码可以备份，也可以粘贴到另一台设备上合并进度。</p><textarea id="code" aria-label="存档码">${pack()}</textarea><div class="row" style="margin-top:12px"><button class="big" data-a="copy">复制</button><button class="big wht" data-a="paste">读取粘贴的存档码</button><span id="msg" aria-live="polite"></span></div></div></div></div>`);
 };
