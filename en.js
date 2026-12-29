@@ -2344,7 +2344,8 @@ const EN_D = {"接着往后数，就是加":"Adding is counting on",
 "再把分子加起来":"Then add the numerators",
 "超过 100 份，就比 1 大":"With more than 100 parts, it is more than 1",
 "30/100 加 15/100，是 45/100。":"30/100 plus 15/100 is 45/100.",
-"分母 3 变成 12，乘了 4。分子也乘 4，是几？":"The denominator goes from 3 to 12, so it is multiplied by 4. Multiply the numerator by 4 too. What is it?"};
+"分母 3 变成 12，乘了 4。分子也乘 4，是几？":"The denominator goes from 3 to 12, so it is multiplied by 4. Multiply the numerator by 4 too. What is it?",
+"这次没闯完 5 关，新单元先停在这一步，下次接着来。":"You did not finish all 5 stops, so the new unit stays on this step. Keep going next time."};
 // 带数字的句子：# 是数，& 是一串数，@ 是一段话；英文里 $1 是第 1 个，~1 改成小写，=1 照抄不翻译
 const EN_P = [["从 # 开始，接着往后数 # 个。","Start at $1 and count on $2 more."],
 ["想加法：# 加几等于 #？","Think addition: $1 plus what equals $2?"],
@@ -2786,7 +2787,8 @@ const EN_P = [["从 # 开始，接着往后数 # 个。","Start at $1 and count 
 ["拿 # 个 #","Take $1 × $2"],
 ["# 行","$1 rows"],
 ["拼不成 # 行，会多出来几块。","$1 rows do not work. Some tiles are left over."],
-["# 行，每行 # 块，正好拼完。","$1 rows with $2 in each row. It works!"]];
+["# 行，每行 # 块，正好拼完。","$1 rows with $2 in each row. It works!"],
+["新单元的题一次答对 # / #，还要再练一练。","New unit: $1 of $2 right on the first try. Practice a little more."]];
 for (const g in UNIT_EN) UNIT_EN[g].forEach((e, i) => { EN_D[UNITS[g][i]] = e; });
 for (const [z, , ] of TERMS) if (enOf(z, 4)) EN_D[z] ??= enOf(z, 4)[0].toUpperCase() + enOf(z, 4).slice(1);
 const ZH = /[\u4e00-\u9fff]/;

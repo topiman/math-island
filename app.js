@@ -80,8 +80,10 @@ function dayPlan(p) {
 // 首页卡片：正在学第几单元、第几次。做完了就说下次做什么
 function nowOn(p) {
   const m = dayPlan(p); if (!m) return { t: '每天混合复习', n: '', bar: '' };
-  const rs = roundsOf(p, today()), done = nowKey(p) in p.dp, up = done && p.dq?.[rs[rs.length - 1]]?.m?.up, d = Math.min(m.d, CYCLE), w = m.ch ? '单元挑战' : m.d === 1 ? '开始学' : m.P.some(Boolean) ? '接着学' : '多练一练';
-  return { t: `正在学第 ${m.u} 单元`, n: up ? `第 ${m.u - 1} 单元学会了！下次${w}` : done ? `今天做了 ${rs.length} 次，下次${w}` : `第 ${d} 次，${w}`,
+  const rs = roundsOf(p, today()), done = nowKey(p) in p.dp, up = done && p.dq?.[rs[rs.length - 1]]?.m?.up, d = Math.min(m.d, CYCLE), w = m.ch ? '单元挑战' : m.d === 1 && !m.t.length ? '开始学' : m.P.some(Boolean) ? '接着学' : '多练一练';
+  // 刚换新单元时写清楚上一单元是哪天学会的，免得以为进度自己变了
+  const at = !done && m.d === 1 && !m.t.length && Object.keys(p.dq || {}).filter(k => p.dq[k].m?.up && p.dq[k].m.u === m.u - 1).sort((a, b) => dayN(b) - dayN(a))[0], [, am, ad] = at ? dayOf(at).split('-') : [];
+  return { t: `正在学第 ${m.u} 单元`, n: at ? `第 ${m.u - 1} 单元 ${am}月${ad}日学会了，${w}` : up ? `第 ${m.u - 1} 单元学会了！下次${w}` : done ? `今天做了 ${rs.length} 次，下次${w}` : `第 ${d} 次，${w}`,
     bar: `<span class="steps" aria-hidden="true">${range(1, CYCLE).map(i => `<i class="${i < d ? 'past' : i === d && !done ? 'on' : ''}">${i === CYCLE ? star(1, 20) : i}</i>`).join('')}</span>` };
 }
 const known = p => L => L[0] <= unit(p) || !!cyc(p)?.t.includes(L[1]); // 已经可以学的课
@@ -860,7 +862,7 @@ function meter(f, a, left) {
 const mnRecent = p => [...new Set(Object.keys(p.mn).sort((a, b) => dayN(b) - dayN(a)).map(dayOf))].slice(0, 14).map(day => { const [, m, d] = day.split('-'), ks = Object.keys(p.mn).filter(k => dayOf(k) === day); return `<span>${+m}月${+d}日　${ks.reduce((a, k) => a + +p.mn[k], 0)} 分钟${ks.length > 1 ? `（${ks.length} 次）` : ''}</span>`; }).join('');
 // 新单元走到第几次：前面是学和练，最后一格是挑战
 const cycBar = (c, u) => `<div class="cyc" role="img" aria-label="第 ${u} 单元，${CYCLE} 次里的第 ${c + 1} 次"><b>${kid(me) ? '' : `新单元　${UNITS[me.g][u - 1]}`}</b>${range(0, CYCLE - 1).map(i => `<i class="${i < c ? 'past' : i === c ? 'on' : ''}">${i === CYCLE - 1 ? star(1, 24) : icon(i ? 'pen' : 'book')}${kid(me) ? '' : i === CYCLE - 1 ? '挑战' : i ? '练' : '学'}</i>`).join('')}</div>`;
-const dayWord = m => !m ? '' : m.ch ? (kid(me) ? '单元挑战！看清楚再选，闯过就升级' : `单元挑战！一次答对 ${PASS * 100}% 就升级`) : m.d === 1 ? `${roundNo(theDay()) > 1 ? '这次' : '今天'}学新单元：${UNITS[me.g][m.u - 1]}` : m.P.some(Boolean) ? `接着学：${UNITS[me.g][m.u - 1]}` : `多练一练：${UNITS[me.g][m.u - 1]}`;
+const dayWord = m => !m ? '' : m.ch ? (kid(me) ? '单元挑战！看清楚再选，闯过就升级' : `单元挑战！一次答对 ${PASS * 100}% 就升级`) : m.d === 1 && !m.t.length ? `${roundNo(theDay()) > 1 ? '这次' : '今天'}学新单元：${UNITS[me.g][m.u - 1]}` : m.P.some(Boolean) ? `接着学：${UNITS[me.g][m.u - 1]}` : `多练一练：${UNITS[me.g][m.u - 1]}`;
 acts.daily = won => {
   hush(); const K = kid(me), done = dayDone(), box = prize(), dl = dlNow(), n = streak(), at = dl ? dl.k : 0, i = dl ? dl.a : 0, [, m, d] = dayOf(theDay()).split('-'), no = roundNo(theDay()), sum = minOf(me, dayOf(theDay())), just = typeof won === 'number', got = me.mn[theDay()], up = done && upBox(), q = me.dq?.[theDay()], isT = isNow(theDay()), m1 = dl ? dl.m : isT && !REDO ? dayPlan(me) : null;
   const left = Math.max(1, Math.round((GOAL - (dl?.s || 0)) / 60)), M = meter(dl?.f || 0, i, (GOAL - (dl?.s || 0)) / PACE(me));
@@ -895,9 +897,17 @@ acts.startQ = () => {
 };
 const missText = ({ id, d }) => id === 'boss' ? solved(d) : id === 'pick' ? `${d.q} ${d.ans}` : id === 'scale' ? d.ans : `${d.q}${d.ans ? `　答案：${d.ans}` : ''}`;
 // 做完一天，新单元往前走一天；挑战过了就升级，没过就再练一天。当天重新闯关过了也算
-function stepUp() {
+// 5 关都闯到才算一次；挑战还要新单元自己的题也到 PASS，不能靠以前学过的题过关。r 是每关做了几题、哪些没答对
+const whole = r => STOPS.every((_, k) => r.n[k] > 0);
+function newOf(r, list, u) {
+  let n = 0, f = 0;
+  STOPS.forEach((_, k) => { const at = range(k * SLOT, k * SLOT + (r.n[k] || 0) - 1).filter(i => (list[i]?.L?.[0] ?? list[i]?.d?.u) === u), miss = at.filter(i => r.x.includes(i)).length, up = r.b?.[k] != null ? Math.max(0, r.b[k] - (r.n[k] - missIn(k, r.x))) : 0; n += at.length; f += at.length - Math.max(0, miss - up); });
+  return { n, f, ok: !n || f / n >= PASS - 1e-9 };
+}
+function stepUp(r, list) {
   const m = S.m, c = cyc(me); if (!m || !c || c.u !== m.u) return;
-  const ok = m.ch && rate() >= PASS - 1e-9; if (S.re ? !ok || !isNow(S.day) : c.s + 1 !== m.d) return;
+  S.part = !whole(r); S.nu = m.ch ? newOf(r, list, m.u) : null; if (S.part) return;
+  const ok = m.ch && rate() >= PASS - 1e-9 && S.nu.ok; if (S.re ? !ok || !isNow(S.day) : c.s + 1 !== m.d) return;
   if (ok) { me.u = m.u; delete me.cy; S.up = m.u; me.dq[S.day].m = { u: m.u, d: m.d, ch: 1, up: 1 }; }
   else me.cy = { ...c, s: m.ch ? Math.max(0, CYCLE - 2) : c.s + 1 };
 }
@@ -913,21 +923,23 @@ function lvShow() {
 }
 function dayEnd(early) { // 成绩先存好，再等孩子点开宝箱
   const box = prize(), sc = { n: S.a, f: S.first, s: Math.round(S.s), on: today() }; me.pr = { ...me.pr }; delete me.pr[S.day];
-  if (S.re) { const q = me.dq?.[S.day], b = q?.re; me.dq = { ...me.dq, [S.day]: { ...(q || { n: 10, f: me.dp[S.day], old: 1 }), re: b && b.f / b.n > sc.f / sc.n ? b : sc, rn: S.v } }; stepUp(); REDO = null; reward(S.first); }
+  const did = { n: STOPS.map((_, k) => k < S.k ? S.n[k] || 0 : k === S.k ? Math.max(0, Math.min(S.n[k] || 0, S.i - k * SLOT)) : 0), x: S.x, b: S.b };
+  if (S.re) { const q = me.dq?.[S.day], b = q?.re; me.dq = { ...me.dq, [S.day]: { ...(q || { n: 10, f: me.dp[S.day], old: 1 }), re: b && b.f / b.n > sc.f / sc.n ? b : sc, rn: S.v } }; stepUp(did, S.list); REDO = null; reward(S.first); }
   else if (!(S.day in me.dp)) {
     me.dp[S.day] = S.first; me.lx = { d: S.day, L: [...new Set(S.x.map(i => S.list[i].L?.[1]).filter(Boolean))] };
-    const rec = { g: S.g, u: S.u, m: S.m, n: STOPS.map((_, k) => k < S.k ? S.n[k] || 0 : k === S.k ? Math.max(0, Math.min(S.n[k] || 0, S.i - k * SLOT)) : 0), x: S.x, w: S.w, ...(S.z ? { z: S.z } : {}), b: S.b, ok: S.ok };
-    me.dq = { ...me.dq, [S.day]: { r: rec, n: S.a, f: S.first, s: Math.round(S.s), st: STOPS.map((_, k) => starsAt(rec, k)), w: S.x.slice(0, 12).map(i => missText(S.list[i])), ...(S.m ? { m: { u: S.m.u, d: S.m.d, ch: S.m.ch } } : {}) } }; for (const k of Object.keys(me.dq).filter(k => me.dq[k].r).sort((a, b) => dayN(b) - dayN(a)).slice(60)) delete me.dq[k].r; stepUp();
+    const rec = { g: S.g, u: S.u, m: S.m, n: did.n, x: S.x, w: S.w, ...(S.z ? { z: S.z } : {}), b: S.b, ok: S.ok };
+    me.dq = { ...me.dq, [S.day]: { r: rec, n: S.a, f: S.first, s: Math.round(S.s), st: STOPS.map((_, k) => starsAt(rec, k)), w: S.x.slice(0, 12).map(i => missText(S.list[i])), ...(S.m ? { m: { u: S.m.u, d: S.m.d, ch: S.m.ch } } : {}) } }; for (const k of Object.keys(me.dq).filter(k => me.dq[k].r).sort((a, b) => dayN(b) - dayN(a)).slice(60)) delete me.dq[k].r; stepUp(did, S.list);
     reward(S.first + 10 + (S.bonus || 0));
   }
   const low = S.m?.ch && !S.up ? (kid(me) ? '差一点点！再练一次，马上就能升级！' : `单元挑战要一次答对 ${PASS * 100}%，再练一次，马上就能升级！`) : '';
+  const why = !S.m || S.up || kid(me) ? '' : S.part ? '这次没闯完 5 关，新单元先停在这一步，下次接着来。' : S.nu && !S.nu.ok ? `新单元的题一次答对 ${S.nu.f} / ${S.nu.n}，还要再练一练。` : '';
   S.fin = () => {
   if (!box || (S.re && !upBox())) { // 没有宝箱，或者这次没有升档：只看成绩
     const st = tierMin(rate()) === TIERS[TIERS.length - 1][1] ? 3 : rate() >= TIERS[1][0] ? 2 : 1, t = `${S.re ? '重练' : '补做'}完成！一次答对 ${S.first} 题。`; REDO = null;
     show(`<div class="fin">${critter(me.av)}<div class="row">${[1, 2, 3].map(i => star(i <= st, 76)).join('')}</div><h2>${t}</h2><p>一共 ${S.a} 题${box ? `。宝箱按最好的成绩算，还是 ${me.mn[S.day]} 分钟` : ''}</p><button class="big wht" data-a="cal">${lab('回日历', 'cal')}</button></div>`); sfx.win(); confetti(); return auto([t, box ? `宝箱还是 ${me.mn[S.day]} 分钟。` : '']);
   }
   const t = early ? '这次的时间到了，宝箱等你来开！' : '5 关都闯过了，点宝箱打开它！';
-  show(`<div class="fin"><h1>${early ? '这次的时间到了！' : '5 关都闯过了！'}</h1><button class="box3 shake" data-a="openBox" aria-label="打开宝箱">${chest(false)}</button><h2>点宝箱打开它</h2>${low ? `<p>${low}</p>` : ''}</div>`, () => acts.daily());
+  show(`<div class="fin"><h1>${early ? '这次的时间到了！' : '5 关都闯过了！'}</h1><button class="box3 shake" data-a="openBox" aria-label="打开宝箱">${chest(false)}</button><h2>点宝箱打开它</h2>${why || low ? `<p>${why || low}</p>` : ''}</div>`, () => acts.daily());
   sfx.win(); confetti(); auto([t, low]); hand(() => [$('.box3')], 3000);
   };
 }
@@ -969,7 +981,7 @@ function stopEnd() {
     else dlNow().f += f - was;
   }
   reward(f); const box = fin && now && upBox();
-  if (fin && now && q0?.m?.ch && !q0.m.up) { const q = me.dq[day]; Object.assign(S, { day, re: true, m: q.m, a: q.n, first: q.f }); stepUp(); touch(me); }
+  if (fin && now && !r.old && q0?.m?.ch && !q0.m.up) { const q = me.dq[day]; Object.assign(S, { day, re: true, m: q.m, a: q.n, first: q.f }); stepUp(r, listOf(day, r)); touch(me); }
   S.fin = () => {
     const t = r.old || !up ? all ? '全部一次答对！' : '重闯完成！' : '比上次更好了！';
     show(`<div class="fin">${critter(me.av)}<div class="row">${[1, 2, 3].map(i => star(i <= st, 76)).join('')}</div><h2>${t}</h2><p>第 ${k + 1} 关：一次答对 ${f} / ${S.N}${up && !r.old ? `，原来是 ${was}` : ''}</p>${box ? '<h2>宝箱要升级！</h2>' : ''}<div class="row mid">${box ? `<button class="big sun" data-a="openBox">${lab('打开宝箱', 'play')}</button>` : ''}<button class="big ${box ? '' : 'sun'}" data-a="stopGo:${k}">${lab('再练一次', 'redo')}</button><button class="big wht" data-a="stop:${k}">${lab('返回', 'back')}</button></div></div>`);
@@ -1139,7 +1151,7 @@ acts.parent = () => {
   ${alive().map(p => { const w = wrongOf(p).slice(0, 10); return `<div class="box"><h2>${esc(p.name)}　${GN[p.g]}　${unitTxt(p)}</h2><p style="margin:6px 0 10px">玩过 ${Object.keys(p.days).length} 天。${(c => c ? `正在学第 ${c.u} 单元“${UNITS[p.g][c.u - 1]}”，完成了 ${c.s} 次。` : '')(cyc(p))}</p><button class="big" style="margin-bottom:14px" data-a="cal:${esc(p.id)}">看日历：每天的成绩</button><h3>宝箱开出的 iPad 加时</h3><div class="wr" style="margin-bottom:14px">${mnRecent(p) || '<span>还没有打开过宝箱</span>'}</div>${weakBox(p)}<h3>各种题一次答对的比例</h3>${STAGES.filter(s => OLD || s.id !== 'bubble').map(s => { const v = p.sk[`${p.g}-${s.id}`]; return `<div class="sk"><span>${skillName(s.id, p.g, unit(p))}</span><div><i style="width:${v ? v[0] / v[1] * 100 : 0}%"></i></div><span>${v ? `${v[0]} / ${v[1]}` : '还没练'}</span></div>`; }).join('')}${recent(p) ? `<h3 style="margin-top:12px">最近的挑战赛成绩</h3><div class="wr">${recent(p)}</div>` : ''}${LESSONS[p.g] ? `<p style="margin-top:10px">“学一学”学过 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]]).length} 课，满星 ${LESSONS[p.g].filter(L => p.st['L-' + L[1]] === 3).length} 课，本单元为止共 ${LESSONS[p.g].filter(L => L[0] <= unit(p)).length} 课。</p>` : ''}${w.length ? `<h3 style="margin-top:12px">最近算错的题</h3><div class="wr">${w.map(x => `<span>${fmt(solved(x))}</span>`).join('')}</div>` : ''}${ENG.parent(p)}</div>`; }).join('')}
   ${Object.values(db.ps).filter(p => p.del && played(p)).map(p => `<div class="box"><h2>${esc(p.name)}　${GN[p.g]}（已移除）</h2><p style="margin:6px 0 10px">成绩还留着，玩过 ${Object.keys(p.days).length} 天。</p>${mnRecent(p) ? `<h3>宝箱开出的 iPad 加时</h3><div class="wr">${mnRecent(p)}</div>` : ''}${alive().length < 4 ? `<button class="big wht" style="margin-top:12px" data-a="undel:${esc(p.id)}">恢复这位选手</button>` : ''}</div>`).join('')}
   ${alive().length < 4 ? '<div class="box"><h2>再加一个孩子</h2><p style="margin:6px 0 10px">最多 4 位选手。填好名字和年级，点保存才会加上。</p><button class="big wht" data-a="add">加一位选手</button></div>' : ''}
-  <div class="box"><h2>题目按什么来出</h2><p style="margin-top:6px">一到五年级按新加坡美国学校使用的 Illustrative Mathematics 教材单元出题，只出现学过的单元和正在学的新单元。</p><h3 style="margin-top:14px">每 ${CYCLE} 次寻宝学一个新单元</h3><p>第 1 次学新课，中间接着学和练，第 ${CYCLE} 次是单元挑战。挑战一次答对 ${PASS * 100}% 就升级，接着学下一个单元；没到就再练一次，再挑战。按做完的次数算，一天可以做很多次，漏一天也不要紧。单元学完了就混合复习，年级不会自己变。想跳过或者重学，回首页点选手旁边的铅笔改单元。</p><h3 style="margin-top:14px">中文、双语、英文</h3><p>做题和讲解的右上角有“中、双语、EN”三个按钮，随时可以换，换了还是同一道题，朗读也跟着换。双语是中文讲解，数学名词旁边写着学校课本里的英文，点一下能听发音。EN 是全英文，看不懂就点“中”看一眼。全英文先做了一年级和四年级。</p><h3 style="margin-top:14px">建议这样用</h3><p>一次寻宝有 5 关，大约 ${GOAL / 60} 分钟。做完一次，还想学可以马上再来一次，次数不限；每天做一次也够了。题数会按孩子做题的快慢自动调整，中途退出可以接着玩。闯过的关可以点开，重学新课、换一套题重闯，或者只重做一道题。重闯这一关比原来好，当天那一次的宝箱会跟着变；只重做一道题不改宝箱。每天都有几道应用题。最近错得多的题型，下一次寻宝会自动多放几道，连着 3 次一次答对就恢复正常。有答错的，也可以去“学一学”看对应的讲解，再做 5 道练习。请孩子把做法讲给您听，比多做几道题更有用。</p><h3 style="margin-top:14px">宝箱的 iPad 加时</h3><p>每做完一次寻宝就开一个宝箱，按这一次的一次答对比例分档：${[...TIERS].reverse().map(([r, m]) => r ? `${r * 100}% 以上 ${m} 分钟` : `其余 ${m} 分钟`).join('，')}。一天做几次就累加几次，不封顶。重新闯关只会让原来的宝箱升档，不会另外加时。游戏管不到 iPad 的屏幕使用时间，要由您来加。上面能查到每天一共开出的分钟数，日期按 iPad 上的日期算。</p></div>
+  <div class="box"><h2>题目按什么来出</h2><p style="margin-top:6px">一到五年级按新加坡美国学校使用的 Illustrative Mathematics 教材单元出题，只出现学过的单元和正在学的新单元。</p><h3 style="margin-top:14px">每 ${CYCLE} 次寻宝学一个新单元</h3><p>第 1 次学新课，中间接着学和练，第 ${CYCLE} 次是单元挑战。挑战一次答对 ${PASS * 100}% 就升级，接着学下一个单元；没到就再练一次，再挑战。新单元自己的题也要一次答对 ${PASS * 100}%。5 关都闯完才算一次，时间到了没闯完的不算。只按做完的次数算，没学的日子进度不会动；一天可以做很多次。想知道哪天学会了哪个单元，点开日历里的那一天就能看到。单元学完了就混合复习，年级不会自己变。想跳过或者重学，回首页点选手旁边的铅笔改单元。</p><h3 style="margin-top:14px">中文、双语、英文</h3><p>做题和讲解的右上角有“中、双语、EN”三个按钮，随时可以换，换了还是同一道题，朗读也跟着换。双语是中文讲解，数学名词旁边写着学校课本里的英文，点一下能听发音。EN 是全英文，看不懂就点“中”看一眼。全英文先做了一年级和四年级。</p><h3 style="margin-top:14px">建议这样用</h3><p>一次寻宝有 5 关，大约 ${GOAL / 60} 分钟。做完一次，还想学可以马上再来一次，次数不限；每天做一次也够了。题数会按孩子做题的快慢自动调整，中途退出可以接着玩。闯过的关可以点开，重学新课、换一套题重闯，或者只重做一道题。重闯这一关比原来好，当天那一次的宝箱会跟着变；只重做一道题不改宝箱。每天都有几道应用题。最近错得多的题型，下一次寻宝会自动多放几道，连着 3 次一次答对就恢复正常。有答错的，也可以去“学一学”看对应的讲解，再做 5 道练习。请孩子把做法讲给您听，比多做几道题更有用。</p><h3 style="margin-top:14px">宝箱的 iPad 加时</h3><p>每做完一次寻宝就开一个宝箱，按这一次的一次答对比例分档：${[...TIERS].reverse().map(([r, m]) => r ? `${r * 100}% 以上 ${m} 分钟` : `其余 ${m} 分钟`).join('，')}。一天做几次就累加几次，不封顶。重新闯关只会让原来的宝箱升档，不会另外加时。游戏管不到 iPad 的屏幕使用时间，要由您来加。上面能查到每天一共开出的分钟数，日期按 iPad 上的日期算。</p></div>
   <div class="box"><h2>存档码</h2><p style="margin:6px 0 10px">${sync === 'on' ? '进度已自动保存到账号。' : framed ? '进度只在这个浏览器里，关掉后可能会丢，请复制下面的存档码。' : '进度保存在这台设备上。'}复制存档码可以备份，也可以粘贴到另一台设备上合并进度。</p><textarea id="code" aria-label="存档码">${pack()}</textarea><div class="row" style="margin-top:12px"><button class="big" data-a="copy">复制</button><button class="big wht" data-a="paste">读取粘贴的存档码</button><span id="msg" aria-live="polite"></span></div></div></div></div>`);
 };
 acts.mute = () => { db.mute = !db.mute; if (db.mute) hush(); store(); acts.parent(); };
